@@ -75,7 +75,7 @@ async function getAccepting() {
  try {
   const rows = await api('salon_booking_control?select=accepting');
   bookingAccepting = !!rows?.[0]?.accepting;
-  $('submit-btn').disabled = !bookingAccepting;
+  $('submit-btn').disabled = !bookingAccepting || !bookingPolicyReady;
   $('reception-state').textContent = bookingAccepting
    ? 'テスト受付：ON（申請するとテスト予約が作成されます）'
    : 'テスト受付：OFF（カレンダー確認はできますが申請は停止中です）';
@@ -97,6 +97,7 @@ async function getPolicy() {
   $('booking-policy-consent').checked=false;
   $('booking-policy-text').textContent=published?.content||'';
   bookingPolicyReady=true;
+  $('submit-btn').disabled = !bookingAccepting || !bookingPolicyReady;
  } catch (error) {
   bookingPolicyReady=false;
   bookingAccepting=false;
