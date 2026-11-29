@@ -39,7 +39,7 @@ a{color:var(--accent)}.metric{font-size:20px;font-weight:700}
 <div id="customer-list" class="list" aria-live="polite"></div>
 </section>
 <section class="panel"><h2>顧客を追加</h2>
-<p class="muted">過去のお客様は既存番号（1〜46）を入力。新しいお客様は番号を空欄にすると47番以降が自動発行されます。予約だけでは番号は発行されません。</p>
+<p class="muted">過去のお客様は既存番号（1〜46）を入力。新しいお客様は、実際に来店した日を入力してから番号を空欄で登録してください。47番以降が自動発行されます。</p>
 <label for="new-number">既存番号（過去のお客様のみ・任意）</label><input id="new-number" type="number" inputmode="numeric" min="1" max="46" placeholder="例：23（新規は空欄）">
 <label for="new-name">お名前（フルネーム・必須）</label><input id="new-name" maxlength="80" placeholder="例：山田 花子">
 <label for="new-kana">フリガナ（わかれば入力）</label><input id="new-kana" maxlength="100" placeholder="例：ヤマダ ハナコ">
@@ -47,7 +47,9 @@ a{color:var(--accent)}.metric{font-size:20px;font-weight:700}
 <label for="new-email">メールアドレス（任意）</label><input id="new-email" type="email" maxlength="254">
 <label for="new-instagram">Instagram ID（任意）</label><input id="new-instagram" maxlength="30">
 <label for="new-past-count">過去の来店回数（把握できている分）</label><input id="new-past-count" type="number" min="0" max="10000" value="0">
-<label for="new-past-last">過去の最終来店日（わかれば）</label><input id="new-past-last" type="date">
+<label for="new-past-last">過去の最終来店日（既存番号の移行時のみ）</label><input id="new-past-last" type="date">
+<label for="new-visit-day">新しいお客様の初回来店日（番号を空欄にした場合は必須）</label><input id="new-visit-day" type="date">
+<label for="new-visit-note">初回の施術後メモ（任意）</label><textarea id="new-visit-note" maxlength="2000" placeholder="来店済みのお客様だけ登録してください。"></textarea>
 <button type="button" id="new-save" style="width:100%;margin-top:14px">顧客を登録する</button>
 </section>
 <section class="panel hidden" id="customer-detail">
@@ -195,13 +197,26 @@ async function createCustomer(){
  const same=customers.filter(c=>digits(el('new-phone').value).length>=10&&digits(c.phone)===digits(el('new-phone').value)||
   c.name===name&&name.length>1);
  if(same.length&&!confirm('同名・同じ電話番号のお客様がいます。重複登録にならないか確認しましたか？'))return;
+ if(!number) {
+  const day=el('new-visit-day').value,kana=el('new-kana').value.trim();
+  if(!day)throw new Error('新しいお客様は、初回来店日を入力してください。');
+  if(!/^[ァ-ヶー・　 ]{2,100}$/.test(kana))throw new Error('フリガナは全角カタカナで入力してください。');
+  if(!confirm('実際に来店した新規のお客様として、47番以降の顧客番号を発行しますか？'))return;
+  const result=await api('rpc/salon_admin_register_walk_in',{method:'POST',body:{
+   p_name:name,p_name_kana:kana,p_phone:el('new-phone').value.trim(),p_email:el('new-email').value.trim(),
+   p_instagram:el('new-instagram').value.trim(),p_visited_on:day,p_notes:el('new-visit-note').value.trim()
+  }});
+  await refresh();await openCustomer(result.customer_id);
+  setMessage('来店履歴と顧客 No.'+result.customer_number+' を登録しました。');
+  return;
+ }
  const body={name,name_kana:el('new-kana').value.trim()||null,phone:el('new-phone').value.trim()||null,
  email:el('new-email').value.trim()||null,instagram_username:el('new-instagram').value.trim()||null,
- historical_visit_count:num(el('new-past-count').value),historical_last_visit:el('new-past-last').value||null};
- if(number)body.customer_number=Number(number);
+ historical_visit_count:num(el('new-past-count').value),historical_last_visit:el('new-past-last').value||null,
+ customer_number:Number(number)};
  const results=await api('salon_customers',{method:'POST',body,prefer:'return=representation'});
  if(!results?.[0])throw new Error('顧客の登録を確認できません。');
- await refresh();await openCustomer(results[0].id);setMessage('顧客 No.'+results[0].customer_number+' を登録しました。');
+ await refresh();await openCustomer(results[0].id);setMessage('既存顧客 No.'+results[0].customer_number+' を登録しました。');
 }
 async function updateCustomer(){
  if(!active)return;
