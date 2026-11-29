@@ -1,9 +1,11 @@
 'use strict';
 let salonMailPanelInitialized=false;
+let salonMailEnabled=false;
 async function salonMailLoad(){
  const settings=await api('salon_customer_mail_settings?select=enabled,reminder_hour_jst,confirmation_subject,confirmation_body,reminder_subject,reminder_body&id=eq.true');
  const m=settings?.[0];
  if(!m)throw new Error('メール設定を取得できませんでした。');
+ salonMailEnabled=!!m.enabled;
  const fields={
   'mail-enabled':m.enabled,
   'mail-hour':m.reminder_hour_jst,
