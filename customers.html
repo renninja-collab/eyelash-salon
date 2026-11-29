@@ -50,8 +50,7 @@ a{color:var(--accent)}.metric{font-size:20px;font-weight:700}
 <label for="new-past-last">過去の最終来店日（既存番号の移行時のみ）</label><input id="new-past-last" type="date">
 <label for="new-visit-day">新しいお客様の初回来店日（必須）</label><input id="new-visit-day" type="date">
 <label for="new-visit-time">施術開始時刻（必須・採番順に使用）</label><input id="new-visit-time" type="time" step="1800" value="12:00">
-<label for="new-visit-note">初回の施術後メモ（任意）</label><textarea id="new-visit-note" maxlength="2000"></textarea>
-<label for="new-next-note">次回予約で確認すること（任意）</label><textarea id="new-next-note" maxlength="2000" placeholder="次回来店時に目立つ形で表示します。"></textarea>
+<label for="new-visit-note">初回の施術メモ（任意）</label><textarea id="new-visit-note" maxlength="2000" placeholder="施術のことや、次回来店時に確認したい内容。次回の予約に強調表示します。"></textarea>
 <button type="button" id="new-save" style="width:100%;margin-top:14px">顧客を登録する</button>
 </section>
 <section class="panel hidden" id="customer-detail">
@@ -65,14 +64,13 @@ a{color:var(--accent)}.metric{font-size:20px;font-weight:700}
 <div class="row"><div><label for="edit-past-first">移行前の初回来店日</label><input id="edit-past-first" type="date"></div><div><label for="edit-past-last">移行前の最終来店日</label><input id="edit-past-last" type="date"></div></div>
 <label for="edit-note">メインメモ（いつでも有効）</label><textarea id="edit-note" maxlength="2000" placeholder="お客様情報など。いつでも編集できます。"></textarea>
 <button id="main-memo-save" type="button" class="secondary" style="width:100%;margin-top:8px">メインメモだけを保存</button>
-<p class="muted">メインメモはいつでも追記・修正できます。過去の施術メモと次回確認メモは別で残します。</p>
+<p class="muted">メモは「メインメモ」と「施術メモ」の2種類です。施術メモは日付ごとの履歴に残り、次の予約時にカレンダー上部へ表示されます。</p>
 <button id="edit-save" type="button" style="width:100%;margin-top:10px">お客様情報を保存</button>
 <h2 style="margin-top:25px">来店履歴</h2><div id="visits-list">読み込み中...</div>
 <div class="status"><strong>過去の来店を追加</strong>
 <p class="muted">紙の記録にある過去来店日を登録できます。予約データがない場合でも記録できます。</p>
 <label for="visit-day">来店日</label><input id="visit-day" type="date">
-<label for="visit-notes">その日の施術後メモ</label><textarea id="visit-notes" maxlength="2000" placeholder="今回の施術について"></textarea>
-<label for="visit-next-note">次回確認メモ</label><textarea id="visit-next-note" maxlength="2000" placeholder="次回来店時の確認事項。日付付きで保存されます。"></textarea>
+<label for="visit-notes">その日の施術メモ</label><textarea id="visit-notes" maxlength="2000" placeholder="今回の施術・次回確認したいことをひとつのメモに記録します。"></textarea>
 <button id="visit-save" type="button">来店履歴を追加</button></div>
 <h2 style="margin-top:25px">紐付いた予約</h2><div id="linked-bookings" class="muted">読み込み中...</div>
 </section>
@@ -177,11 +175,10 @@ async function openCustomer(id){
  for(const visit of visits){
   const block=textNode('div','','item');
   divText('strong',jpDate(visit.visited_on),block);
-  divText('p',visit.treatment_notes||'施術後メモなし',block,'muted');
+  divText('p','【施術メモ】 '+(visit.next_visit_note||visit.treatment_notes||'未記録'),block,'muted');
   divText('p','記録日：'+dateJst(visit.created_at),block,'muted');
-  divText('p','【次回確認メモ】 '+(visit.next_visit_note||'未記録'),block,'muted');
-  if(visit.next_visit_note)divText('p','最終記入：'+dateJst(visit.next_visit_note_updated_at||visit.created_at),block,'muted');
-  const editBtn=textNode('button','この日の施術メモ・次回確認メモを編集','secondary');editBtn.type='button';
+  if(visit.next_visit_note||visit.treatment_notes)divText('p','最終記入：'+dateJst(visit.next_visit_note_updated_at||visit.created_at),block,'muted');
+  const editBtn=textNode('button','この日の施術メモを編集','secondary');editBtn.type='button';
   editBtn.addEventListener('click',()=>editVisit(visit));
   block.append(editBtn);list.append(block);
  }
@@ -191,15 +188,13 @@ async function openCustomer(id){
  ({completed:'来店完了',no_show:'未来店',unmarked:'未記録'}[x.attendance_status]||x.status),linked,'item');}
 }
 async function editVisit(v){
- const note=prompt('【今回の施術後メモ】\nこの日の施術内容について',v.treatment_notes||'');
+ const note=prompt('【施術メモ】\n今回の施術内容や、次回来店時に確認したいことを記録できます。',v.next_visit_note||v.treatment_notes||'');
  if(note===null)return;
- const next=prompt('【次回確認メモ】\n次回予約当日のカレンダーに強調表示します。過去の履歴には残ります。',v.next_visit_note||'');
- if(next===null)return;
- if(note.length>2000||next.length>2000){setMessage('それぞれ2000文字以内で入力してください。',true);return;}
+ if(note.length>2000){setMessage('施術メモは2000文字以内で入力してください。',true);return;}
  await api('salon_customer_visits?id=eq.'+v.id,{method:'PATCH',
- body:{treatment_notes:note,next_visit_note:next,updated_at:new Date().toISOString()},
+ body:{treatment_notes:note,next_visit_note:note,updated_at:new Date().toISOString()},
  prefer:'return=representation'});
- await openCustomer(active.id);setMessage('施術メモと次回確認メモを保存しました。');
+ await openCustomer(active.id);setMessage('施術メモを保存しました。次回のカレンダーに反映されます。');
 }
 async function createCustomer(){
  const name=el('new-name').value.trim(),number=el('new-number').value.trim();
@@ -218,7 +213,7 @@ async function createCustomer(){
    p_name:name,p_name_kana:kana,p_phone:el('new-phone').value.trim(),p_email:el('new-email').value.trim(),
    p_instagram:el('new-instagram').value.trim(),p_visited_on:day,
    p_time:el('new-visit-time').value,p_notes:el('new-visit-note').value.trim(),
-   p_next_visit_note:el('new-next-note').value.trim()
+   p_next_visit_note:el('new-visit-note').value.trim()
   }});
   await refresh();await openCustomer(result.customer_id);
   setMessage('実来店と施術メモを保存しました。顧客番号は採番待ちです。');
@@ -248,12 +243,12 @@ async function updateCustomer(){
 }
 async function createVisit(){
  if(!active)throw new Error('お客様を選択してください。');
- const date=el('visit-day').value,notes=el('visit-notes').value.trim(),next=el('visit-next-note').value.trim();
+ const date=el('visit-day').value,notes=el('visit-notes').value.trim();
  if(!date)throw new Error('来店日を選択してください。');
  if(date>new Date(Date.now()+9*3600000).toISOString().slice(0,10))throw new Error('未来の日付は入力できません。');
  if(!confirm(active.name+' の '+date+' の来店記録を追加しますか？'))return;
- await api('salon_customer_visits',{method:'POST',body:{customer_id:active.id,visited_on:date,treatment_notes:notes,next_visit_note:next},prefer:'return=representation'});
- el('visit-day').value='';el('visit-notes').value='';el('visit-next-note').value='';
+ await api('salon_customer_visits',{method:'POST',body:{customer_id:active.id,visited_on:date,treatment_notes:notes,next_visit_note:notes},prefer:'return=representation'});
+ el('visit-day').value='';el('visit-notes').value='';
  await openCustomer(active.id);setMessage('来店履歴を追加しました。');
 }
 async function report(){
