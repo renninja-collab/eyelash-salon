@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>eyelash salon | 予約カレンダー</title>
+<style>
+:root{--bg:#faf7f2;--paper:#fffdfa;--ink:#493b33;--muted:#86776a;--line:#e7dfd7;--accent:#9b7b68}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",sans-serif}
+main{max-width:620px;margin:auto;padding:24px 15px 70px}h1{font:normal 31px Georgia,serif;margin:2px 0 6px}header{text-align:center;margin-bottom:22px}
+.panel{background:var(--paper);border:1px solid var(--line);padding:17px;border-radius:16px;margin:15px 0}
+h2{font-size:17px;margin:0 0 12px}label{font-size:13px;font-weight:600;display:block;margin:12px 0 5px}
+input,select,textarea{font:inherit;font-size:16px;width:100%;border:1px solid var(--line);background:white;color:var(--ink);border-radius:10px;padding:10px;min-height:45px}
+textarea{min-height:80px}button{cursor:pointer;border:0;border-radius:10px;padding:11px 12px;min-height:44px;color:white;font-weight:600;background:var(--accent);font:inherit}
+button.secondary{background:#ede4dd;color:var(--ink)}button:disabled{opacity:.5}.row{display:flex;gap:8px;align-items:end}.row>*{flex:1;min-width:0}
+.hidden{display:none!important}.muted{font-size:12px;color:var(--muted)}.status{background:#f3ede7;border-radius:10px;padding:11px;margin:11px 0;white-space:pre-wrap}
+.status.error{background:#fff0ed;color:#a4473c}.status.success{background:#eff7e9;color:#36634a}
+.entry{padding:15px 12px;border:1px solid var(--line);border-radius:12px;background:white;margin:10px 0}
+.clock{font-size:18px;font-weight:700}.memo{border-left:4px solid #bda291;background:#f6f0e9;padding:10px;margin-top:10px;white-space:pre-wrap}
+.memo.followup{border-left-color:#8b654e;background:#eee4d9}
+a{color:#7e5f4c}details>summary{font-weight:600;cursor:pointer}p{margin:7px 0}
+</style></head><body><main>
+<header><div class="muted">EYELASH SALON · ADMIN</div><h1>予約カレンダー</h1>
+<a href="./admin-bookings.html">予約管理</a>　·　<a href="./customers.html">お客様管理</a></header>
+<section class="panel" id="login-section"><h2>管理者ログイン</h2>
+<form id="login-form"><label for="login-email">メールアドレス</label><input id="login-email" type="email" autocomplete="username" required>
+<label for="login-password">パスワード</label><input id="login-password" type="password" autocomplete="current-password" required>
+<button id="login-btn" style="width:100%;margin-top:14px">ログイン</button></form></section>
+<div id="admin-section" class="hidden">
+<section class="panel">
+<div class="row"><button id="prev" class="secondary" type="button">前日</button><button id="today" class="secondary" type="button">今日</button><button id="next" class="secondary" type="button">翌日</button></div>
+<label for="day">表示する日付</label><input id="day" type="date">
+<button type="button" id="refresh" style="width:100%;margin-top:10px" class="secondary">この日の予約を更新</button>
+<h2 style="margin-top:20px">この日のご予約と引継ぎメモ</h2>
+<div id="day-summary" class="status">読み込み中...</div>
+<div id="day-list"></div>
+<p class="muted">メインメモと前回の次回確認メモは、お客様が台帳に紐付けられている場合に表示されます。日時変更やキャンセルは予約管理ページで行えます。</p>
+</section>
+<section class="panel">
+<h2>口頭・他サイトからの予約を入力</h2>
+<p class="muted">顧客番号は運営者だけが使います。登録済みのお客様は番号だけで氏名を呼び出せます。新規の場合は番号を空欄にして氏名を入力します。</p>
+<label for="source">予約の受付経路</label><select id="source"><option value="verbal">口頭・DM・電話</option><option value="other_site">他社予約サイト</option></select>
+<div class="row">
+<div><label for="customer-number">顧客番号（再来・任意）</label><input id="customer-number" inputmode="numeric" type="number" min="1" placeholder="例：23"></div>
+<div><label for="visit-type">初回／再来</label><select id="visit-type"><option value="first">初回</option><option value="repeat">再来</option></select></div>
+</div>
+<p id="lookup-result" class="status">顧客番号を入れるとお客様を検索します。</p>
+<label for="customer-name">お名前（新規の場合は必須）</label><input id="customer-name" maxlength="80" placeholder="例：山田 花子">
+<label for="customer-kana">フリガナ（わかる場合）</label><input id="customer-kana" maxlength="100" placeholder="例：ヤマダ ハナコ">
+<label for="customer-phone">電話番号（わかる場合）</label><input id="customer-phone" type="tel" maxlength="20">
+<label for="customer-email">メールアドレス（わかる場合）</label><input id="customer-email" type="email" maxlength="254">
+<label for="customer-instagram">Instagram ID（わかる場合）</label><input id="customer-instagram" maxlength="30">
+<div class="row">
+<div><label for="manual-day">施術日</label><input id="manual-day" type="date"></div>
+<div><label for="manual-time">施術開始</label><input id="manual-time" type="time" step="1800" value="09:00"></div>
+</div>
+<label for="menu">施術メニュー</label><select id="menu"></select>
+<label for="note">予約に関するメモ（任意）</label><textarea id="note" maxlength="500" placeholder="例：別の予約アプリから受付"></textarea>
+<button id="save" type="button" style="width:100%;margin-top:12px">カレンダーに予約を登録</button>
+<p class="muted">登録すると予約が確定状態になり、空き枠からこの時間が除外されます。このサイトの自動メールは送信されません。</p>
+</section>
+<section class="panel">
+<h2>新規顧客の番号を施術順に確定</h2>
+<p class="muted">新規顧客は予約時点では番号を発行しません。来店完了を記録すると「採番待ち」になり、毎日0:05（日本時間）に前日分までを施術開始時刻順で自動採番します。</p>
+<p class="muted">手動で早めに確定する場合は、同じ日の施術がすべて来店完了または未来店として記録されていることを確認してください。後から過去の日付の来店を登録すると、発行済みの番号と完全な時系列が一致しない場合があります。</p>
+<label for="finalize-day">ここまでの施術日で番号を確定</label><input id="finalize-day" type="date">
+<button id="finalize" class="secondary" type="button">未採番の顧客に番号を付ける</button>
+</section></div>
+<div id="message" class="status hidden" role="status"></div>
+</main><script>
+'use strict';
+const URLBASE='https://jpiyjtwdnqgfjdvmvxgq.supabase.co',PUBLIC_KEY='sb_publishable_0WJdc3bQYjImcdamMrF4aw_T-bOzFAk',SESSION_KEY='eyelash-salon-admin-session-v1';
+const el=id=>document.getElementById(id);
+let session=null, customers=[],menus=[];
+const todayJst=()=>new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+const showMessage=(s,err=false)=>{el('message').className='status '+(err?'error':'success');el('message').textContent=s;};
+const cleanMessage=()=>el('message').className='hidden';
+function dateText(value){
+ return value?new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(value)):'不明';
+}
+function stampText(value){
+ return value?new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(value)):'不明';
+}
+async function auth(path,body){
+ const r=await fetch(URLBASE+'/auth/v1/'+path,{method:'POST',headers:{apikey:PUBLIC_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const d=await r.json();if(!r.ok)throw new Error(d.error_description||d.msg||d.message||'ログインできません');return d;
+}
+function saveSession(d){session={access_token:d.access_token,refresh_token:d.refresh_token,
+ expires_at:d.expires_at||Math.floor(Date.now()/1000)+(d.expires_in||3600),email:d.user?.email||session?.email||''};
+ sessionStorage.setItem(SESSION_KEY,JSON.stringify(session));}
+async function token(){
+ if(!session?.access_token)throw new Error('ログインが必要です。');
+ if(session.expires_at&&Math.floor(Date.now()/1000)>=session.expires_at-90){
+  const d=await auth('token?grant_type=refresh_token',{refresh_token:session.refresh_token});saveSession(d);
+ }
+ return session.access_token;
+}
+async function api(path,opt={}){
+ const jwt=await token();
+ const r=await fetch(URLBASE+'/rest/v1/'+path,{
+  method:opt.method||'GET',
+  headers:{apikey:PUBLIC_KEY,Authorization:'Bearer '+jwt,
+   ...(opt.body?{'Content-Type':'application/json'}:{}),...(opt.prefer?{Prefer:opt.prefer}:{})},
+  ...(opt.body?{body:JSON.stringify(opt.body)}:{})
+ });
+ const txt=await r.text();let d;try{d=txt?JSON.parse(txt):null;}catch{d={message:txt};}
+ if(!r.ok)throw new Error(d?.message||d?.hint||'通信エラー：'+r.status);return d;
+}
+function run(btn,task){if(btn.disabled)return;btn.disabled=true;cleanMessage();Promise.resolve().then(task).catch(e=>{
+ showMessage(e.message,true);console.error(e);
+}).finally(()=>{btn.disabled=false;});}
+const text=(tag,s)=>{const e=document.createElement(tag);e.textContent=String(s??'');return e;};
+function fillField(id,value){el(id).value=value||'';}
+function dateMove(delta){
+ const d=new Date(el('day').value+'T12:00:00+09:00');
+ d.setUTCDate(d.getUTCDate()+delta);
+ el('day').value=new Date(d.getTime()+9*3600000).toISOString().slice(0,10);
+ loadDay().catch(e=>showMessage(e.message,true));
+}
+async function loadDay(){
+ const day=el('day').value;
+ if(!day)return;
+ const rows=await api('rpc/salon_admin_day_schedule',{method:'POST',body:{p_day:day}});
+ el('day-summary').textContent=day+'　予約 '+rows.length+'件'
+   +'（仮受付 '+rows.filter(x=>x.status==='pending').length+'件、承認済み '+rows.filter(x=>x.status==='confirmed').length+'件）';
+ const list=el('day-list');list.replaceChildren();
+ if(!rows.length){list.textContent='この日の予約はまだありません。';return;}
+ for(const x of rows){
+  const box=text('div','');box.className='entry';
+  const heading=text('div',dateText(x.start_at)+' ～ '+dateText(x.end_at)+'　'+x.customer_name);heading.className='clock';box.append(heading);
+  const type=x.booking_source==='web'?'このサイト':'verbal'===x.booking_source?'口頭・DM':'他社サイト';
+  box.append(text('p',(x.booking_number||'')+'　'+type+' ／ '+x.menu_name+' ／ '
+    +(x.status==='pending'?'仮受付':x.status==='confirmed'?'承認済み':x.status)));
+  const num=x.customer_id?(x.customer_number?'No.'+x.customer_number:'顧客紐付け済・採番待ち'):'顧客台帳の紐付け待ち';
+  box.append(text('p',num+' ／ '+(x.visit_type==='first'?'初回':x.visit_type==='repeat'?'再来':'区分未登録')));
+  if(x.previous_visit_at)box.append(text('p','前回施術：'+stampText(x.previous_visit_at)));
+  if(x.main_note?.trim()){
+   const memo=text('div','【メインメモ（いつでも有効）】\n'+x.main_note);memo.className='memo';box.append(memo);
+  }
+  if(x.next_note?.trim()){
+   const memo=text('div','【前回の施術から・今回確認すること】\n'+x.next_note
+    +'\n記入：'+stampText(x.next_note_written_at)+' ／ 施術：'+stampText(x.next_note_visit_at));
+   memo.className='memo followup';box.append(memo);
+  }
+  if(!x.customer_id)box.append(text('p','引継ぎメモを表示するには、予約管理画面で既存顧客に紐付けてください。'));
+  const links=text('div','');
+  const a=document.createElement('a');a.href='./admin-bookings.html';a.textContent='予約を編集';links.append(a);
+  if(x.customer_id){
+   links.append(text('span','　／　'));
+   const b=document.createElement('a');
+   b.href='./customers.html?customer='+encodeURIComponent(x.customer_id);
+   b.textContent='顧客メモを編集';links.append(b);
+  }
+  box.append(links);list.append(box);
+ }
+}
+async function loadCustomers(){
+ customers=await api('salon_customers?select=id,customer_number,name,name_kana,phone,email,instagram_username&order=customer_number.asc&limit=1000');
+}
+async function searchNumber(){
+ const value=el('customer-number').value.trim();
+ const item=customers.find(x=>String(x.customer_number)===value&&value!=='');
+ if(!value){el('lookup-result').textContent='新規のお客様は番号を空欄にし、氏名などを入力してください。';return;}
+ if(!item){el('lookup-result').textContent='その番号のお客様が見つかりません。顧客台帳を先に登録してください。';return;}
+ el('lookup-result').textContent='No.'+item.customer_number+' '+item.name+'　'+(item.name_kana||'');
+ fillField('customer-name',item.name);
+ fillField('customer-kana',item.name_kana);
+ fillField('customer-phone',item.phone);
+ fillField('customer-email',item.email);
+ fillField('customer-instagram',item.instagram_username);
+ el('visit-type').value='repeat';
+}
+async function loadMenus(){
+ menus=await api('salon_menus?select=name,price_yen,duration_minutes&is_active=eq.true&order=display_order.asc');
+ const sel=el('menu');sel.replaceChildren();
+ for(const m of menus)sel.append(new Option(m.name+'（'+m.duration_minutes+'分）',m.name));
+}
+async function createBooking(){
+ const number=el('customer-number').value.trim(),day=el('manual-day').value,time=el('manual-time').value;
+ if(!day||!time||!el('menu').value)throw new Error('日時とメニューを入力してください。');
+ const existing=number?customers.find(c=>String(c.customer_number)===number):null;
+ if(number&&!existing)throw new Error('入力した顧客番号が見つかりません。');
+ if(!existing&&!el('customer-name').value.trim())throw new Error('新規のお客様の氏名を入力してください。');
+ const customer=existing?.name||el('customer-name').value.trim();
+ if(!confirm(day+' '+time+'　'+customer+' 様\nこの手入力予約をカレンダーに確定登録しますか？'))return;
+ const body={
+  p_customer_number:existing?.customer_number??null,
+  p_name:el('customer-name').value.trim(),p_name_kana:el('customer-kana').value.trim(),
+  p_phone:el('customer-phone').value.trim(),p_email:el('customer-email').value.trim(),
+  p_instagram:el('customer-instagram').value.trim(),p_day:day,p_time:time,
+  p_menu_name:el('menu').value,p_source:el('source').value,
+  p_visit_type:el('visit-type').value,p_notes:el('note').value.trim()
+ };
+ const result=await api('rpc/salon_admin_create_manual_booking',{method:'POST',body});
+ el('day').value=day;await loadDay();
+ showMessage(result.booking_number+' の予約を登録しました。手入力予約には自動メールを送りません。');
+}
+function showAdmin(){
+ el('login-section').classList.add('hidden');el('admin-section').classList.remove('hidden');
+ Promise.all([loadCustomers(),loadMenus(),loadDay()]).then(()=>{}).catch(e=>showMessage(e.message,true));
+}
+el('login-form').addEventListener('submit',e=>{e.preventDefault();run(el('login-btn'),async()=>{
+ const data=await auth('token?grant_type=password',{email:el('login-email').value.trim(),password:el('login-password').value});
+ saveSession(data);
+ if(await api('rpc/salon_is_admin',{method:'POST',body:{}})!==true)throw new Error('管理者権限がありません。');
+ el('login-password').value='';showAdmin();
+});});
+el('customer-number').addEventListener('input',searchNumber);
+el('day').addEventListener('change',()=>loadDay().catch(e=>showMessage(e.message,true)));
+el('prev').addEventListener('click',()=>dateMove(-1));
+el('next').addEventListener('click',()=>dateMove(1));
+el('today').addEventListener('click',()=>{el('day').value=todayJst();loadDay().catch(e=>showMessage(e.message,true));});
+el('refresh').addEventListener('click',()=>run(el('refresh'),loadDay));
+el('save').addEventListener('click',()=>run(el('save'),createBooking));
+el('finalize').addEventListener('click',()=>run(el('finalize'),async()=>{
+ const day=el('finalize-day').value;
+ if(!day)throw new Error('採番対象日を選択してください。');
+ if(!confirm(day+'までに来店が完了した未採番のお客様に、施術日時順で顧客番号を確定しますか？'))return;
+ const result=await api('rpc/salon_admin_finalize_customer_numbers',{method:'POST',body:{p_through_day:day}});
+ await loadCustomers();await loadDay();showMessage('顧客番号を'+result.assigned_count+'名に付与しました。');
+}));
+el('day').value=todayJst();el('manual-day').value=todayJst();el('finalize-day').value=todayJst();
+(async()=>{try{
+ const previous=sessionStorage.getItem(SESSION_KEY);
+ if(previous){
+  session=JSON.parse(previous);
+  if(await api('rpc/salon_is_admin',{method:'POST',body:{}})===true){showAdmin();return;}
+ }
+}catch(e){console.info('login required');}
+session=null;sessionStorage.removeItem(SESSION_KEY);
+})();
+</script></body></html>
