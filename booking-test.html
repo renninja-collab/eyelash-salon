@@ -8,7 +8,7 @@
 </style></head><body><main>
 <div class="eyebrow">PRIVATE EYELASH SALON</div><h1>eyelash salon</h1>
 <div class="subtitle">名古屋市港区小賀須 ｜ 予約申請の動作テスト</div>
-<div class="alert"><strong>テスト運用中</strong>：実際のお客様にはまだ共有しないでください。申請はデータベースに記録されますが、メール・DMの自動通知はまだありません。</div>
+<div class="alert"><strong>テスト運用中</strong>：実際のお客様にはまだ共有しないでください。申請はデータベースに記録されますが、メール・DMの自動通知はまだありません。<p id="reception-state" style="margin:8px 0 0">受付状態を確認中...</p></div>
 <section class="panel"><h2>1. メニューを選択</h2><select id="menu"><option value="">読み込み中...</option></select><div class="note" id="menu-note">所要時間は選択したメニューにより変わります。</div></section>
 <section class="panel"><h2>2. ご希望の日付を選択</h2><div class="month"><button class="nav" id="prev" type="button" aria-label="前月">‹</button><strong id="month"></strong><button class="nav" id="next" type="button" aria-label="翌月">›</button></div>
 <div class="week"><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span><span>日</span></div><div class="days" id="days"></div><p class="note">○：公開中の営業日。予約可能な時間があるかは日付を押して確認してください。</p></section>
@@ -36,6 +36,7 @@ const pad=n=>String(n).padStart(2,'0');
 const today=new Date();today.setHours(0,0,0,0);
 let view=new Date(today.getFullYear(),today.getMonth(),1);
 let openDays=new Set(), menus=[], selectedDay='', selectedTime='', loading=false;
+let bookingAccepting=false;
 function jstDay(d){return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;}
 async function api(path,opts={}){
  const res=await fetch(`${SUPABASE_URL}/rest/v1/${path}`,{
@@ -46,6 +47,21 @@ async function api(path,opts={}){
  try{data=raw?JSON.parse(raw):null;}catch{data=raw;}
  if(!res.ok)throw new Error(typeof data?.message==='string'?data.message:'通信に失敗しました。');
  return data;
+}
+async function getAccepting() {
+ try {
+  const rows = await api('salon_booking_control?select=accepting');
+  bookingAccepting = !!rows?.[0]?.accepting;
+  $('submit-btn').disabled = !bookingAccepting;
+  $('reception-state').textContent = bookingAccepting
+   ? 'テスト受付：ON（申請するとテスト予約が作成されます）'
+   : 'テスト受付：OFF（カレンダー確認はできますが申請は停止中です）';
+ } catch (error) {
+  bookingAccepting=false;
+  $('submit-btn').disabled=true;
+  $('reception-state').textContent='受付状況の読み込みに失敗したため、申請を停止しています。';
+  console.error(error);
+ }
 }
 async function getMenus(){
  try {menus=await api('salon_menus?select=name,price_yen,duration_minutes&is_active=eq.true&order=display_order.asc');
@@ -102,6 +118,12 @@ $('contact-method').addEventListener('change',()=>{
 $('contact-method').dispatchEvent(new Event('change'));
 $('booking-form').addEventListener('submit',async e=>{
  e.preventDefault();if(loading||!selectedDay||!selectedTime)return;
+ if (!bookingAccepting) {
+   const notice = $('result');
+   notice.className = 'status error';
+   notice.textContent = '現在、予約申請の受付は停止しています。';
+   return;
+ }
  const chosen=menus.find(x=>x.name===$('menu').value);
  const method=$('contact-method').value;
  const data={p_day:selectedDay,p_time:selectedTime,p_menu_name:chosen?.name,
@@ -118,5 +140,5 @@ $('booking-form').addEventListener('submit',async e=>{
  }catch(err){result.className='status error';result.textContent=`申請できませんでした：${err.message}\n空き枠を再確認してください。`;}
  finally{loading=false;btn.disabled=false;}
 });
-(async()=>{await Promise.all([getMenus(),getOpenDays()]);render();})();
+(async()=>{await Promise.all([getMenus(),getOpenDays(),getAccepting()]);render();})();
 </script></body></html>
