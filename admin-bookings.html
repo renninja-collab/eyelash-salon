@@ -408,7 +408,9 @@ async function loadBookings() {
       bookingField(card,'メニュー',`${b.menu_name}（${Number(b.price_yen).toLocaleString()}円）`);
       bookingField(card,'お名前',b.customer_name);
       bookingField(card,'電話',b.phone);
-      bookingField(card,'連絡先',b.contact_method==='instagram' ? `Instagram: @${b.instagram_id || ''}` : `メール: ${b.email || ''}`);
+      bookingField(card,'連絡方法',b.contact_method==='instagram' ? 'Instagram DM' : 'メール');
+      if (b.instagram_id) bookingField(card,'Instagram ID','@' + b.instagram_id);
+      if (b.email) bookingField(card,'メールアドレス',b.email);
       bookingField(card,'オフ',({yes:'あり',no:'なし',unknown:'相談'})[b.off_choice] || b.off_choice);
       if (b.customer_notes) bookingField(card,'ご要望',b.customer_notes);
       if (b.admin_notes) bookingField(card,'管理メモ',b.admin_notes);
