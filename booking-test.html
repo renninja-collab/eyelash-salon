@@ -40,12 +40,12 @@
 <p id="contact-hint" class="note" aria-live="polite">Instagramがある場合はIDが必須、ない場合はメールアドレスが必須です。</p>
 <label for="off">オフの希望</label><select id="off"><option value="unknown">相談したい・わからない</option><option value="no">オフなし</option><option value="yes">オフあり</option></select>
 <label for="notes">ご要望（任意・500文字以内）</label><textarea id="notes" maxlength="500" placeholder="注意事項や希望があればご記入ください"></textarea>
-<div id="booking-policy-area" class="hidden" style="border:1px solid var(--line);border-radius:12px;padding:13px;margin:16px 0">
-<strong>ご予約の注意事項・キャンセル規定</strong>
-<div id="booking-policy-text" style="font-size:13px;white-space:pre-wrap;margin:10px 0"></div>
-<div class="consent"><input id="booking-policy-consent" type="checkbox"><label for="booking-policy-consent">上記の注意事項・キャンセル規定を確認し、同意します（必須）</label></div>
+<div id="booking-policy-area" class="hidden" style="border:1px solid var(--line);border-radius:12px;padding:14px;margin:16px 0">
+<strong>ご予約に関する4つの注意事項</strong>
+<p class="note">各項目をお読みいただき、4つすべてにチェックを入れてからご予約ください。</p>
+<div id="booking-policy-sections"></div>
 </div>
-<div class="consent"><input id="consent" type="checkbox" required><label for="consent">申請内容がサロンの予約管理に保存され、メールまたはInstagram DMで確認の連絡を受けることに同意します。申請時点では予約は確定しません。</label></div>
+<p class="note">申請内容は予約管理に保存されます。予約申請の時点では確定せず、サロンの承認後に確定となります。</p>
 <button id="submit-btn" style="width:100%" type="submit">内容を確認して予約申請</button>
 </form><div id="result" class="status hidden" role="status" aria-live="polite"></div>
 </section>
@@ -60,6 +60,7 @@ const today=new Date();today.setHours(0,0,0,0);
 let view=new Date(today.getFullYear(),today.getMonth(),1);
 let openDays=new Set(), menus=[], selectedDay='', selectedTime='', loading=false;
 let bookingAccepting=false, bookingPolicyVersion=null, bookingPolicyReady=false;
+const policySectionIds=['booking','cancellation','payment','treatment'];
 function jstDay(d){return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;}
 async function api(path,opts={}){
  const res=await fetch(`${SUPABASE_URL}/rest/v1/${path}`,{
@@ -88,21 +89,49 @@ async function getAccepting() {
 }
 async function getPolicy() {
  try {
-  const rows=await api('salon_booking_policy?select=version,content,is_published');
+  const rows=await api('salon_booking_policy?select=version,sections,is_published');
   const published=rows?.[0];
-  bookingPolicyVersion=published?.is_published?published.version:null;
-  const area=$('booking-policy-area');
-  area.classList.toggle('hidden',!published);
-  $('booking-policy-consent').required=!!published;
-  $('booking-policy-consent').checked=false;
-  $('booking-policy-text').textContent=published?.content||'';
-  bookingPolicyReady=true;
-  $('submit-btn').disabled = !bookingAccepting || !bookingPolicyReady;
- } catch (error) {
+  const area=$('booking-policy-area'),holder=$('booking-policy-sections');
+  holder.replaceChildren();
   bookingPolicyReady=false;
+  bookingPolicyVersion=null;
+  if(!published?.is_published || !Array.isArray(published.sections)
+     || published.sections.length!==4
+     || published.sections.some((part,i)=>part.id!==policySectionIds[i]||!part.title||!part.body)){
+    area.classList.add('hidden');
+    $('submit-btn').disabled=true;
+    $('reception-state').textContent='注意事項を準備中のため、予約申請を停止しています。';
+    return;
+  }
+  for(const section of published.sections){
+    const card=document.createElement('div');
+    card.style.cssText='padding:15px 0;border-top:1px solid var(--line)';
+    const heading=document.createElement('h3');
+    heading.textContent='【'+section.title+'】';
+    heading.style.cssText='font-size:16px;margin:0 0 12px;font-weight:700';
+    const body=document.createElement('div');
+    body.textContent=section.body;
+    body.style.cssText='font-size:14px;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:14px';
+    const consent=document.createElement('div');consent.className='consent';
+    consent.style.cssText='background:#f7f1eb;border-radius:10px;padding:12px';
+    const checkbox=document.createElement('input');
+    checkbox.type='checkbox';checkbox.id='policy-check-'+section.id;checkbox.required=true;
+    checkbox.name='policy-agreement-'+section.id;
+    const label=document.createElement('label');label.htmlFor=checkbox.id;
+    label.textContent='「'+section.title+'」の内容を確認し、同意します（必須）';
+    consent.append(checkbox,label);
+    card.append(heading,body,consent);holder.append(card);
+  }
+  bookingPolicyVersion=published.version;
+  bookingPolicyReady=true;
+  area.classList.remove('hidden');
+  $('submit-btn').disabled=!bookingAccepting||!bookingPolicyReady;
+ } catch(error) {
+  bookingPolicyReady=false;
+  bookingPolicyVersion=null;
   bookingAccepting=false;
   $('submit-btn').disabled=true;
-  $('reception-state').textContent='予約注意事項の確認に失敗したため、申請を停止しています。';
+  $('reception-state').textContent='注意事項を読み込めないため、申請を停止しています。';
   console.error(error);
  }
 }
@@ -192,22 +221,29 @@ $('booking-form').addEventListener('submit',async e=>{
  if (!/^[ァ-ヶー・　 ]{2,100}$/.test(kana)) {
    alert('フリガナは全角カタカナで入力してください。');$('customer-kana').focus();return;
  }
- if (bookingPolicyVersion!==null && !$('booking-policy-consent').checked) {
-   alert('注意事項・キャンセル規定を確認して同意してください。');return;
+ if(!bookingPolicyReady||bookingPolicyVersion===null){
+   alert('注意事項を読み込めません。ページを再読み込みしてください。');return;
+ }
+ const agreed=id=>$('policy-check-'+id)?.checked===true;
+ if(!policySectionIds.every(agreed)){
+   alert('4つの注意事項をすべて確認してチェックを入れてください。');return;
  }
  const data={p_day:selectedDay,p_time:selectedTime,p_menu_name:chosen?.name,
   p_customer_name:$('customer-name').value.trim(),p_customer_name_kana:kana,
-  p_policy_version:bookingPolicyVersion,p_phone:$('phone').value.trim(),
+  p_policy_version:bookingPolicyVersion,
+  p_agree_booking:agreed('booking'),p_agree_cancellation:agreed('cancellation'),
+  p_agree_payment:agreed('payment'),p_agree_treatment:agreed('treatment'),
+  p_phone:$('phone').value.trim(),
   p_visit_type:visitType,
   p_instagram_available:hasInstagram,
   p_instagram_id:hasInstagram?$('instagram-id').value.trim():'',
   p_email:$('contact-email').value.trim(),
   p_off_choice:$('off').value,p_notes:$('notes').value.trim()};
- if(!$('consent').checked||!chosen)return;
+ if(!chosen)return;
  if(!confirm(`【予約申請の確認】\n${selectedDay} ${selectedTime}\n${chosen.name}\n${data.p_customer_name}様\nご来店区分：${visitType==='first'?'初回':'再来'}\n※予約確定ではありません。\n\nこの内容で申請しますか？`))return;
  const result=$('result');result.className='status';result.textContent='申請中...';
  const btn=$('submit-btn');loading=true;btn.disabled=true;
- try{const number=await api('rpc/salon_submit_booking_v5',{method:'POST',body:data});
+ try{const number=await api('rpc/salon_submit_booking_v6',{method:'POST',body:data});
   result.className='status success';result.textContent=`予約申請を受け付けました。\n受付番号：${number}\n\n現在は仮受付です。サロンからの連絡をお待ちください。\n※テスト用ページです。`;
   $('booking-form').classList.add('hidden');loadSlots().catch(console.error);
  }catch(err){result.className='status error';result.textContent=`申請できませんでした：${err.message}\n空き枠を再確認してください。`;}
