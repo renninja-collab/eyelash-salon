@@ -83,7 +83,7 @@
 <h2>予約申請の確認</h2>
 <p class="muted">このサイトからの予約は「仮受付」で入り、承認すると確定します。メール送信の設定が有効であれば、お客様へ確定メールを自動送信します。無効の場合や他サイト・口頭予約の場合、連絡は手動で行ってください。日時変更は個別連絡です。</p>
 <div class="row" style="margin:12px 0"><div><label for="booking-filter">表示</label><select id="booking-filter"><option value="pending">仮受付のみ</option><option value="all">すべて（最新100件）</option></select></div><div style="align-self:end"><button class="secondary" id="reload-bookings" style="width:100%">予約一覧を更新</button></div></div>
-<div class="status" style="margin:12px 0"><strong>予約申請のテスト受付：</strong><span id="booking-switch-state">確認中...</span><p class="muted">テスト用として一時的にONにできます。URLを知っている人は誰でも予約申請できるため、テスト終了後は必ずOFFにしてください。注意事項内の「〇〇@gmail.com」は仮表記です。本番受付前に正式な連絡先に変更してください。</p><button id="booking-toggle" class="secondary" type="button">受付状態を変更</button></div>
+<div class="status" style="margin:12px 0"><strong>予約申請のテスト受付：</strong><span id="booking-switch-state">確認中...</span><p class="muted">テスト用として一時的にONにできます。URLを知っている人は誰でも予約申請できるため、テスト終了後は必ずOFFにしてください。ご連絡先は fuka.eyelash.nagoya@gmail.com に設定済みです。</p><button id="booking-toggle" class="secondary" type="button">受付状態を変更</button></div>
 <div id="booking-list" class="muted" aria-live="polite">予約一覧を読み込みます。</div>
 </section>
 
@@ -106,7 +106,7 @@
 <section class="panel" id="admin-policy-panel">
 <h2>予約前の注意事項・キャンセル規定（4項目）</h2>
 <p class="muted">お客様の予約フォームには下記4項目を上から順に表示し、各項目ごとに同意チェックを必須にします。本文は個別に編集できます。</p>
-<div class="status" style="margin:10px 0">メールアドレス「〇〇@gmail.com」は仮の表記です。実際に使用するメールアドレスに書き換えてから予約受付をONにしてください。</div>
+<div class="status" style="margin:10px 0">ご予約に関する注意事項には fuka.eyelash.nagoya@gmail.com を連絡先として登録しています。4項目の本文は下から編集できます。</div>
 <label for="policy-booking">① ご予約に関する注意事項</label>
 <textarea id="policy-booking" maxlength="5000" rows="9" style="width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:10px"></textarea>
 <label for="policy-cancellation">② キャンセル・日程変更・遅刻について</label>
@@ -827,7 +827,7 @@ async function loadBookingControl() {
 }
 $('booking-toggle').addEventListener('click',()=>runAction($('booking-toggle'),async()=>{
   const next=!bookingAccepting;
-  if(!confirm(next?'【テスト用】予約受付をONにしますか？\nURLを知っている人は誰でも予約申請できます。実際のお客様にはURLを共有せず、終了後は必ずOFFにしてください。\n注意事項の「〇〇@gmail.com」は本番前に修正してください。':'テスト受付をOFFにしますか？'))return;
+  if(!confirm(next?'【テスト用】予約受付をONにしますか？\nURLを知っている人は誰でも予約申請できます。実際のお客様にはURLを共有せず、終了後は必ずOFFにしてください。\nお問い合わせ先には fuka.eyelash.nagoya@gmail.com を登録しています。':'テスト受付をOFFにしますか？'))return;
   await api('salon_booking_control?id=eq.true',{
     method:'PATCH',prefer:'return=representation',
     body:{accepting:next,updated_at:new Date().toISOString()}
