@@ -32,6 +32,11 @@ function bookingCustomerTools(card, booking) {
  notes.placeholder='気づき・次回の注意点（デザイン図は紙の記録を使用）';
  notes.style.width='100%';notes.style.minHeight='70px';
  box.append(notesLabel,notes);
+ const nextLabel=document.createElement('label');nextLabel.textContent='次回確認メモ（次の予約当日に強調表示）';
+ const nextNotes=document.createElement('textarea');nextNotes.maxLength=2000;
+ nextNotes.placeholder='次回持ちを確認したい点など。過去の履歴にも残ります。';
+ nextNotes.style.width='100%';nextNotes.style.minHeight='70px';
+ box.append(nextLabel,nextNotes);
  const buttons=document.createElement('div');buttons.className='row';buttons.style.flexWrap='wrap';
  const linkBtn=document.createElement('button');linkBtn.type='button';linkBtn.className='secondary';linkBtn.textContent='顧客との紐付けを保存';
  const completeBtn=document.createElement('button');completeBtn.type='button';completeBtn.textContent='来店完了として記録';
@@ -57,9 +62,9 @@ function bookingCustomerTools(card, booking) {
   }).slice(0,200);
   const current=select.value||String(booking.customer_id||'');
   select.replaceChildren();
-  select.append(new Option('未選択（初回来店なら新規番号を発行）',''));
+  select.append(new Option('未選択（初回来店なら顧客を新規登録・採番待ち）',''));
   for(const c of matched){
-   select.append(new Option('No.'+c.customer_number+' '+c.name+' / '+(c.name_kana||'読み未登録')+' / '+(c.phone||'電話未登録'),String(c.id)));
+   select.append(new Option((c.customer_number?'No.'+c.customer_number:'採番待ち')+' '+c.name+' / '+(c.name_kana||'読み未登録')+' / '+(c.phone||'電話未登録'),String(c.id)));
   }
   if(matched.some(x=>String(x.id)===current))select.value=current;
   const same=customers.filter(c=>{
@@ -96,14 +101,17 @@ function bookingCustomerTools(card, booking) {
   if(noChoice&&booking.visit_type==='repeat')
    throw new Error('再来のお客様は先に既存顧客を選択してください。');
   const msg=existing
-   ? 'No.'+existing.customer_number+' '+existing.name+' の来店履歴を1件追加しますか？'
-   : '初回来店として新しい顧客番号（47番以降）を発行し、来店完了にしますか？';
+   ? (existing.customer_number?'No.'+existing.customer_number:'採番待ち')+' '+existing.name+' の来店履歴を1件追加しますか？'
+   : '初回来店として顧客を登録しますか？番号は施術日時順に後から発行されます。';
   if(!confirm(msg+'\n※実際にご来店された場合のみ実行してください。'))return;
-  const result=await api('rpc/salon_admin_complete_visit',{
-   method:'POST',body:{p_booking_id:booking.id,p_customer_id:existing?.id||null,p_notes:notes.value.trim()}
+  const result=await api('rpc/salon_admin_complete_visit_v2',{
+   method:'POST',body:{p_booking_id:booking.id,p_customer_id:existing?.id||null,
+     p_notes:notes.value.trim(),p_next_visit_note:nextNotes.value.trim()}
   });
   await loadBookings();
-  showMessage('来店完了を保存しました。管理者用顧客 No.'+result.customer_number+' に記録しました。','success');
+  showMessage('来店完了を保存しました。'+(result.customer_number
+   ? '顧客 No.'+result.customer_number+' に記録しました。'
+   : '新規顧客は採番待ちです。施術日時順に番号が付与されます。'),'success');
  }));
  noShowBtn.addEventListener('click',()=>runAction(noShowBtn,async()=>{
   if(!confirm(booking.booking_number+' を未来店（来店回数には含めない）として記録しますか？'))return;
