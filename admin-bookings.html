@@ -104,12 +104,19 @@
 <p id="extra-menu-status" class="muted" aria-live="polite">メニューを確認中...</p>
 </section>
 <section class="panel" id="admin-policy-panel">
-<h2>予約前の注意事項・キャンセル規定</h2>
-<p class="muted">内容は未決定なので初期状態は非公開です。本文を作成して公開した場合にだけ、予約フォームに表示され同意が必須になります。</p>
-<label for="policy-content">注意事項の本文（最大5000文字）</label>
-<textarea id="policy-content" maxlength="5000" rows="8" style="width:100%;min-height:160px;font:inherit;padding:12px;border:1px solid var(--line);border-radius:10px" placeholder="今後ここで正式なキャンセル規定・注意事項を編集します。"></textarea>
-<div class="dayline"><input id="policy-publish" type="checkbox"><label for="policy-publish">注意事項をお客様の予約フォームに公開する</label></div>
-<div class="row"><button id="policy-save" type="button">本文・公開設定を保存</button><button id="policy-reload" class="secondary" type="button">再読み込み</button></div>
+<h2>予約前の注意事項・キャンセル規定（4項目）</h2>
+<p class="muted">お客様の予約フォームには下記4項目を上から順に表示し、各項目ごとに同意チェックを必須にします。本文は個別に編集できます。</p>
+<div class="status" style="margin:10px 0">メールアドレス「〇〇@gmail.com」は仮の表記です。実際に使用するメールアドレスに書き換えてから予約受付をONにしてください。</div>
+<label for="policy-booking">① ご予約に関する注意事項</label>
+<textarea id="policy-booking" maxlength="5000" rows="9" style="width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:10px"></textarea>
+<label for="policy-cancellation">② キャンセル・日程変更・遅刻について</label>
+<textarea id="policy-cancellation" maxlength="5000" rows="9" style="width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:10px"></textarea>
+<label for="policy-payment">③ ご来店・お支払いについて</label>
+<textarea id="policy-payment" maxlength="5000" rows="7" style="width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:10px"></textarea>
+<label for="policy-treatment">④ 施術に関する注意事項</label>
+<textarea id="policy-treatment" maxlength="5000" rows="11" style="width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:10px"></textarea>
+<div class="dayline"><input id="policy-publish" type="checkbox"><label for="policy-publish">4つの注意事項を予約フォームに表示する</label></div>
+<div class="row"><button id="policy-save" type="button">4項目の内容を保存</button><button id="policy-reload" class="secondary" type="button">再読み込み</button></div>
 <p class="muted" id="policy-status">読み込み中...</p>
 </section>
 <section class="panel" id="mail-settings-panel">
