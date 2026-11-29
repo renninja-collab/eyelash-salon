@@ -27,16 +27,11 @@ function bookingCustomerTools(card, booking) {
  box.append(searchLabel,search,candidateLabel,select);
  const suggested=document.createElement('p');suggested.className='muted';
  box.append(suggested);
- const notesLabel=document.createElement('label');notesLabel.textContent='今回の施術後メモ（来店完了時に保存）';
+ const notesLabel=document.createElement('label');notesLabel.textContent='施術メモ（次の予約時にカレンダー上部へ表示）';
  const notes=document.createElement('textarea');notes.maxLength=2000;
- notes.placeholder='気づき・次回の注意点（デザイン図は紙の記録を使用）';
+ notes.placeholder='今回の施術について、次回確認したいことなど。履歴にも日付付きで残ります。';
  notes.style.width='100%';notes.style.minHeight='70px';
  box.append(notesLabel,notes);
- const nextLabel=document.createElement('label');nextLabel.textContent='次回確認メモ（次の予約当日に強調表示）';
- const nextNotes=document.createElement('textarea');nextNotes.maxLength=2000;
- nextNotes.placeholder='次回持ちを確認したい点など。過去の履歴にも残ります。';
- nextNotes.style.width='100%';nextNotes.style.minHeight='70px';
- box.append(nextLabel,nextNotes);
  const buttons=document.createElement('div');buttons.className='row';buttons.style.flexWrap='wrap';
  const linkBtn=document.createElement('button');linkBtn.type='button';linkBtn.className='secondary';linkBtn.textContent='顧客との紐付けを保存';
  const completeBtn=document.createElement('button');completeBtn.type='button';completeBtn.textContent='来店完了として記録';
@@ -106,7 +101,7 @@ function bookingCustomerTools(card, booking) {
   if(!confirm(msg+'\n※実際にご来店された場合のみ実行してください。'))return;
   const result=await api('rpc/salon_admin_complete_visit_v2',{
    method:'POST',body:{p_booking_id:booking.id,p_customer_id:existing?.id||null,
-     p_notes:notes.value.trim(),p_next_visit_note:nextNotes.value.trim()}
+     p_notes:notes.value.trim(),p_next_visit_note:notes.value.trim()}
   });
   await loadBookings();
   showMessage('来店完了を保存しました。'+(result.customer_number
