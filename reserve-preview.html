@@ -9,11 +9,21 @@
 <div class="eyebrow">PRIVATE EYELASH SALON</div><h1>eyelash salon</h1>
 <div class="subtitle">名古屋市港区小賀須 ｜ 予約画面プレビュー</div>
 <div class="alert"><strong>公開前プレビュー</strong>：動作確認用の画面です。実際のお客様にはまだ共有しないでください。管理画面でテスト受付をONにした場合、申請は予約データベースに記録されます。メール・DMの自動送信は行われません。<p id="reception-state" style="margin:8px 0 0">受付状態を確認中...</p></div>
-<section class="panel"><h2>1. メニューを選択</h2><select id="menu"><option value="">読み込み中...</option></select><div class="note" id="menu-note">所要時間は選択したメニューにより変わります。</div></section>
-<section class="panel"><h2>2. ご希望の日付を選択</h2><div class="month"><button class="nav" id="prev" type="button" aria-label="前月">‹</button><strong id="month"></strong><button class="nav" id="next" type="button" aria-label="翌月">›</button></div>
+<section class="panel" id="visit-type-panel">
+<h2>1. 初回・再来を選択</h2>
+<label for="visit-type">ご来店の区分（必須）</label>
+<select id="visit-type" form="booking-form" required>
+<option value="">選択してください</option>
+<option value="first">初回（初めてご来店される方）</option>
+<option value="repeat">再来（以前にご来店された方）</option>
+</select>
+<p class="note">ご来店が初めてかどうかを必ず選択してください。</p>
+</section>
+<section class="panel"><h2>2. メニューを選択</h2><select id="menu"><option value="">読み込み中...</option></select><div class="note" id="menu-note">所要時間は選択したメニューにより変わります。</div></section>
+<section class="panel"><h2>3. ご希望の日付を選択</h2><div class="month"><button class="nav" id="prev" type="button" aria-label="前月">‹</button><strong id="month"></strong><button class="nav" id="next" type="button" aria-label="翌月">›</button></div>
 <div class="week"><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span><span>日</span></div><div class="days" id="days"></div><p class="note">○：公開中の営業日。予約可能な時間があるかは日付を押して確認してください。</p></section>
-<section class="panel"><h2 id="slot-title">3. ご希望の開始時間を選択</h2><div id="slots" class="muted">メニューと日付を選んでください。</div></section>
-<section class="panel hidden" id="request-panel"><h2>4. お客様情報の入力</h2><p id="summary" class="status"></p>
+<section class="panel"><h2 id="slot-title">4. ご希望の開始時間を選択</h2><div id="slots" class="muted">メニューと日付を選んでください。</div></section>
+<section class="panel hidden" id="request-panel"><h2>5. お客様情報の入力</h2><p id="summary" class="status"></p>
 <form id="booking-form">
 <label for="customer-name">お名前（必須）</label><input id="customer-name" maxlength="80" autocomplete="name" required>
 <label for="phone">電話番号（必須）</label><input id="phone" inputmode="tel" type="tel" maxlength="20" autocomplete="tel" placeholder="09012345678" required>
@@ -143,6 +153,12 @@ $('booking-form').addEventListener('submit',async e=>{
    return;
  }
  const chosen=menus.find(x=>x.name===$('menu').value);
+ const visitType=$('visit-type').value;
+ if (visitType!=='first' && visitType!=='repeat') {
+   $('visit-type').focus();
+   alert('初回か再来を選択してください。');
+   return;
+ }
  const instagramChoice=$('instagram-availability').value;
  if (instagramChoice!=='yes' && instagramChoice!=='no') {
    $('instagram-availability').focus();return;
@@ -150,15 +166,16 @@ $('booking-form').addEventListener('submit',async e=>{
  const hasInstagram=instagramChoice==='yes';
  const data={p_day:selectedDay,p_time:selectedTime,p_menu_name:chosen?.name,
   p_customer_name:$('customer-name').value.trim(),p_phone:$('phone').value.trim(),
+  p_visit_type:visitType,
   p_instagram_available:hasInstagram,
   p_instagram_id:hasInstagram?$('instagram-id').value.trim():'',
   p_email:$('contact-email').value.trim(),
   p_off_choice:$('off').value,p_notes:$('notes').value.trim()};
  if(!$('consent').checked||!chosen)return;
- if(!confirm(`【予約申請の確認】\n${selectedDay} ${selectedTime}\n${chosen.name}\n${data.p_customer_name}様\n※予約確定ではありません。\n\nこの内容で申請しますか？`))return;
+ if(!confirm(`【予約申請の確認】\n${selectedDay} ${selectedTime}\n${chosen.name}\n${data.p_customer_name}様\nご来店区分：${visitType==='first'?'初回':'再来'}\n※予約確定ではありません。\n\nこの内容で申請しますか？`))return;
  const result=$('result');result.className='status';result.textContent='申請中...';
  const btn=$('submit-btn');loading=true;btn.disabled=true;
- try{const number=await api('rpc/salon_submit_booking_v2',{method:'POST',body:data});
+ try{const number=await api('rpc/salon_submit_booking_v3',{method:'POST',body:data});
   result.className='status success';result.textContent=`予約申請を受け付けました。\n受付番号：${number}\n\n現在は仮受付です。サロンからの連絡をお待ちください。\n※公開前の動作確認ページです。`;
   $('booking-form').classList.add('hidden');loadSlots().catch(console.error);
  }catch(err){result.className='status error';result.textContent=`申請できませんでした：${err.message}\n空き枠を再確認してください。`;}
