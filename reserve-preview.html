@@ -32,12 +32,12 @@
 <label for="instagram-availability">Instagramアカウントの有無（必須）</label>
 <select id="instagram-availability" required>
 <option value="">選択してください</option>
-<option value="yes">ある（Instagram DMで連絡）</option>
-<option value="no">ない（メールで連絡）</option>
+<option value="yes">ある</option>
+<option value="no">ない</option>
 </select>
 <div id="insta-field" class="hidden"><label for="instagram-id">Instagram ID（アカウントがある場合は必須）</label><input id="instagram-id" maxlength="31" placeholder="@account_name" autocomplete="off"></div>
 <div id="email-field"><label for="contact-email" id="email-label">メールアドレス（必須）</label><input id="contact-email" type="email" maxlength="254" autocomplete="email" placeholder="example@example.com" required></div>
-<p id="contact-hint" class="note" aria-live="polite">Instagramがある場合はIDが必須、ない場合はメールアドレスが必須です。</p>
+<p id="contact-hint" class="note" aria-live="polite">ご連絡はInstagramの有無にかかわらずメールで行います。</p>
 <label for="off">オフの希望</label><select id="off"><option value="unknown">相談したい・わからない</option><option value="no">オフなし</option><option value="yes">オフあり</option></select>
 <label for="notes">ご要望（任意・500文字以内）</label><textarea id="notes" maxlength="500" placeholder="注意事項や希望があればご記入ください"></textarea>
 <div id="booking-policy-area" class="hidden" style="border:1px solid var(--line);border-radius:12px;padding:14px;margin:16px 0">
@@ -191,9 +191,8 @@ function updateContactFields() {
  $('contact-email').required=true;
  $('email-label').textContent='メールアドレス（必須）';
  $('contact-hint').textContent=withInstagram
-   ? 'Instagram IDとメールアドレスの両方が必須です。'
-   : withoutInstagram ? 'Instagram IDは不要です。メールアドレスを入力してください。'
-     : 'Instagramアカウントの有無を選択し、メールアドレスを入力してください。';
+   ? 'Instagram IDを入力してください。ご連絡はメールで行います。'
+   : 'Instagramの有無にかかわらず、ご連絡はメールで行います。';
 }
 $('instagram-availability').addEventListener('change',updateContactFields);
 updateContactFields();
