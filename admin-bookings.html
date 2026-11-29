@@ -631,46 +631,91 @@ if (b.status === 'pending' || b.status === 'confirmed') {
         });
         card.append(panel);
       }
-     /* 
-     create or replace function public.salon_admin_withdraw_proposal(
-  p_proposal_id bigint
-)
-returns jsonb
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  v_booking_id bigint;
-begin
-  if auth.uid() is null or not coalesce(public.salon_is_admin(), false) then
-    raise exception 'Admin access required.' using errcode = '42501';
-  end if;
 
-  update public.salon_booking_proposals
-  set status = 'withdrawn', resolved_at = now()
-  where id = p_proposal_id and status = 'proposed'
-  returning booking_id into v_booking_id;
-  if not found then raise exception 'No active proposal found.'; end if;
 
-  return pg_catalog.jsonb_build_object('booking_id',v_booking_id,'status','withdrawn');
-end;
-$$;
 
-revoke all on function public.salon_admin_propose_booking(bigint,date,text) from public, anon;
-revoke all on function public.salon_admin_confirm_proposal(bigint) from public, anon;
-revoke all on function public.salon_admin_withdraw_proposal(bigint) from public, anon;
-grant execute on function public.salon_admin_propose_booking(bigint,date,text) to authenticated;
-grant execute on function public.salon_admin_confirm_proposal(bigint) to authenticated;
-grant execute on function public.salon_admin_withdraw_proposal(bigint) to authenticated;
+      // STEP 40: 管理者に限り、予約変更と提案の履歴を表示する。
+      const historyPanel = document.createElement('details');
+      historyPanel.style.marginTop = '12px';
+      const historyHeading = document.createElement('summary');
+      historyHeading.textContent = '変更履歴を見る';
+      historyHeading.style.fontWeight = '600';
+      historyHeading.style.cursor = 'pointer';
+      const historyContent = document.createElement('div');
+      historyContent.className = 'muted';
+      historyContent.style.marginTop = '10px';
+      historyContent.setAttribute('aria-live', 'polite');
+      historyContent.textContent = '開くと履歴を読み込みます。';
+      historyPanel.append(historyHeading, historyContent);
 
-select
-  to_regprocedure('public.salon_admin_propose_booking(bigint,date,text)') is not null as propose_ready,
-  to_regprocedure('public.salon_admin_confirm_proposal(bigint)') is not null as confirm_ready,
-  to_regprocedure('public.salon_admin_withdraw_proposal(bigint)') is not null as withdraw_ready;
-      */
+      const historyTypes = {
+        rescheduled: '予約日時の変更',
+        status_changed: '予約状態の変更',
+        proposal_saved: '別日時の提案を保存',
+        proposal_accepted: '日時の提案を確定',
+        proposal_withdrawn: '日時の提案を取り下げ'
+      };
+      function historyJstDate(value) {
+        if (!value) return '記録なし';
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return '日時不明';
+        return new Intl.DateTimeFormat('ja-JP', {
+          timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit',
+          day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+        }).format(date);
+      }
+      historyPanel.addEventListener('toggle', async () => {
+        if (!historyPanel.open) return;
+        historyContent.textContent = '変更履歴を読み込み中...';
+        try {
+          const events = await api('rpc/salon_admin_booking_history', {
+            method: 'POST', body: { p_booking_id: b.id }
+          });
+          if (!historyPanel.open) return;
+          historyContent.replaceChildren();
+          if (!events?.length) {
+            historyContent.textContent = '記録された変更履歴はありません。';
+            return;
+          }
+          for (const entry of events) {
+            const eventBox = document.createElement('div');
+            eventBox.className = 'status';
+            eventBox.style.margin = '8px 0';
+            eventBox.style.background = '#f6f1eb';
 
-list.append(card);
+            const heading = document.createElement('strong');
+            heading.textContent = historyTypes[entry.event_type] || entry.event_type || '変更';
+            eventBox.append(heading);
+
+            const operationTime = document.createElement('div');
+            operationTime.textContent = '操作日時：' + historyJstDate(entry.event_time);
+            eventBox.append(operationTime);
+
+            if (entry.old_start_at || entry.new_start_at) {
+              const targetTime = document.createElement('div');
+              targetTime.textContent = '対象日時：' + historyJstDate(entry.old_start_at)
+                + ' → ' + historyJstDate(entry.new_start_at);
+              eventBox.append(targetTime);
+            }
+            if (entry.old_status && entry.new_status
+                && entry.old_status !== entry.new_status) {
+              const statusChange = document.createElement('div');
+              statusChange.textContent = '予約状態：'
+                + (statusText[entry.old_status] || entry.old_status)
+                + ' → ' + (statusText[entry.new_status] || entry.new_status);
+              eventBox.append(statusChange);
+            }
+            historyContent.append(eventBox);
+          }
+        } catch (error) {
+          if (historyPanel.open) {
+            historyContent.textContent = '変更履歴を取得できません：' + error.message;
+          }
+        }
+      });
+      card.append(historyPanel);
+
+      list.append(card);
     }
   } catch(e) {
     list.textContent='予約一覧を取得できません：'+e.message;
