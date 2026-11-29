@@ -497,7 +497,8 @@ if (b.status === 'pending' || b.status === 'confirmed') {
   card.append(moveBtn, editor);
 }
 
-      create or replace function public.salon_admin_withdraw_proposal(
+     /* 
+     create or replace function public.salon_admin_withdraw_proposal(
   p_proposal_id bigint
 )
 returns jsonb
@@ -533,7 +534,18 @@ select
   to_regprocedure('public.salon_admin_propose_booking(bigint,date,text)') is not null as propose_ready,
   to_regprocedure('public.salon_admin_confirm_proposal(bigint)') is not null as confirm_ready,
   to_regprocedure('public.salon_admin_withdraw_proposal(bigint)') is not null as withdraw_ready;
-      
+      */
+
+      card.append(moveBtn, editor);
+}
+
+/*
+ここに今ある間違ったSQL
+*/
+
+ここにSTEP 39のJavaScriptコード
+
+list.append(card);
       list.append(card);
     }
   } catch(e) {
