@@ -36,7 +36,7 @@
 <option value="no">ない（メールで連絡）</option>
 </select>
 <div id="insta-field" class="hidden"><label for="instagram-id">Instagram ID（アカウントがある場合は必須）</label><input id="instagram-id" maxlength="31" placeholder="@account_name" autocomplete="off"></div>
-<div id="email-field"><label for="contact-email" id="email-label">メールアドレス（Instagramがない場合は必須）</label><input id="contact-email" type="email" maxlength="254" autocomplete="email" placeholder="example@example.com"></div>
+<div id="email-field"><label for="contact-email" id="email-label">メールアドレス（必須）</label><input id="contact-email" type="email" maxlength="254" autocomplete="email" placeholder="example@example.com" required></div>
 <p id="contact-hint" class="note" aria-live="polite">Instagramがある場合はIDが必須、ない場合はメールアドレスが必須です。</p>
 <label for="off">オフの希望</label><select id="off"><option value="unknown">相談したい・わからない</option><option value="no">オフなし</option><option value="yes">オフあり</option></select>
 <label for="notes">ご要望（任意・500文字以内）</label><textarea id="notes" maxlength="500" placeholder="注意事項や希望があればご記入ください"></textarea>
@@ -159,15 +159,12 @@ function updateContactFields() {
  const withInstagram=choice==='yes', withoutInstagram=choice==='no';
  $('insta-field').classList.toggle('hidden',!withInstagram);
  $('instagram-id').required=withInstagram;
- $('contact-email').required=withoutInstagram;
- $('email-label').textContent=withInstagram
-   ? 'メールアドレス（任意・予備の連絡先）'
-   : 'メールアドレス（Instagramがない場合は必須）';
+ $('contact-email').required=true;
+ $('email-label').textContent='メールアドレス（必須）';
  $('contact-hint').textContent=withInstagram
-   ? 'Instagram IDは必須です。メールアドレスは任意で登録できます。'
-   : withoutInstagram
-     ? 'Instagramがなくても予約できます。ご連絡のためメールアドレスを入力してください。'
-     : 'Instagramアカウントの有無を選んでください。';
+   ? 'Instagram IDとメールアドレスの両方が必須です。'
+   : withoutInstagram ? 'Instagram IDは不要です。メールアドレスを入力してください。'
+     : 'Instagramアカウントの有無を選択し、メールアドレスを入力してください。';
 }
 $('instagram-availability').addEventListener('change',updateContactFields);
 updateContactFields();
@@ -210,7 +207,7 @@ $('booking-form').addEventListener('submit',async e=>{
  if(!confirm(`【予約申請の確認】\n${selectedDay} ${selectedTime}\n${chosen.name}\n${data.p_customer_name}様\nご来店区分：${visitType==='first'?'初回':'再来'}\n※予約確定ではありません。\n\nこの内容で申請しますか？`))return;
  const result=$('result');result.className='status';result.textContent='申請中...';
  const btn=$('submit-btn');loading=true;btn.disabled=true;
- try{const number=await api('rpc/salon_submit_booking_v4',{method:'POST',body:data});
+ try{const number=await api('rpc/salon_submit_booking_v5',{method:'POST',body:data});
   result.className='status success';result.textContent=`予約申請を受け付けました。\n受付番号：${number}\n\n現在は仮受付です。サロンからの連絡をお待ちください。\n※テスト用ページです。`;
   $('booking-form').classList.add('hidden');loadSlots().catch(console.error);
  }catch(err){result.className='status error';result.textContent=`申請できませんでした：${err.message}\n空き枠を再確認してください。`;}
