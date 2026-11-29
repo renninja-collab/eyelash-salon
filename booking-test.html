@@ -25,7 +25,9 @@
 <section class="panel"><h2 id="slot-title">4. ご希望の開始時間を選択</h2><div id="slots" class="muted">メニューと日付を選んでください。</div></section>
 <section class="panel hidden" id="request-panel"><h2>5. お客様情報の入力</h2><p id="summary" class="status"></p>
 <form id="booking-form">
-<label for="customer-name">お名前（必須）</label><input id="customer-name" maxlength="80" autocomplete="name" required>
+<label for="customer-name">お名前（フルネーム・必須）</label><input id="customer-name" maxlength="80" autocomplete="name" placeholder="例：山田 花子" required>
+<label for="customer-kana">フリガナ（全角カタカナ・必須）</label><input id="customer-kana" maxlength="100" autocomplete="off" placeholder="例：ヤマダ ハナコ" required>
+<p class="note">お客様の照合のため、漢字など正式なフルネームとフリガナを入力してください。顧客番号の入力は不要です。</p>
 <label for="phone">電話番号（必須）</label><input id="phone" inputmode="tel" type="tel" maxlength="20" autocomplete="tel" placeholder="09012345678" required>
 <label for="instagram-availability">Instagramアカウントの有無（必須）</label>
 <select id="instagram-availability" required>
@@ -38,6 +40,11 @@
 <p id="contact-hint" class="note" aria-live="polite">Instagramがある場合はIDが必須、ない場合はメールアドレスが必須です。</p>
 <label for="off">オフの希望</label><select id="off"><option value="unknown">相談したい・わからない</option><option value="no">オフなし</option><option value="yes">オフあり</option></select>
 <label for="notes">ご要望（任意・500文字以内）</label><textarea id="notes" maxlength="500" placeholder="注意事項や希望があればご記入ください"></textarea>
+<div id="booking-policy-area" class="hidden" style="border:1px solid var(--line);border-radius:12px;padding:13px;margin:16px 0">
+<strong>ご予約の注意事項・キャンセル規定</strong>
+<div id="booking-policy-text" style="font-size:13px;white-space:pre-wrap;margin:10px 0"></div>
+<div class="consent"><input id="booking-policy-consent" type="checkbox"><label for="booking-policy-consent">上記の注意事項・キャンセル規定を確認し、同意します（必須）</label></div>
+</div>
 <div class="consent"><input id="consent" type="checkbox" required><label for="consent">申請内容がサロンの予約管理に保存され、メールまたはInstagram DMで確認の連絡を受けることに同意します。申請時点では予約は確定しません。</label></div>
 <button id="submit-btn" style="width:100%" type="submit">内容を確認して予約申請</button>
 </form><div id="result" class="status hidden" role="status" aria-live="polite"></div>
@@ -52,7 +59,7 @@ const pad=n=>String(n).padStart(2,'0');
 const today=new Date();today.setHours(0,0,0,0);
 let view=new Date(today.getFullYear(),today.getMonth(),1);
 let openDays=new Set(), menus=[], selectedDay='', selectedTime='', loading=false;
-let bookingAccepting=false;
+let bookingAccepting=false, bookingPolicyVersion=null, bookingPolicyReady=false;
 function jstDay(d){return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;}
 async function api(path,opts={}){
  const res=await fetch(`${SUPABASE_URL}/rest/v1/${path}`,{
@@ -76,6 +83,25 @@ async function getAccepting() {
   bookingAccepting=false;
   $('submit-btn').disabled=true;
   $('reception-state').textContent='受付状況の読み込みに失敗したため、申請を停止しています。';
+  console.error(error);
+ }
+}
+async function getPolicy() {
+ try {
+  const rows=await api('salon_booking_policy?select=version,content,is_published');
+  const published=rows?.[0];
+  bookingPolicyVersion=published?.is_published?published.version:null;
+  const area=$('booking-policy-area');
+  area.classList.toggle('hidden',!published);
+  $('booking-policy-consent').required=!!published;
+  $('booking-policy-consent').checked=false;
+  $('booking-policy-text').textContent=published?.content||'';
+  bookingPolicyReady=true;
+ } catch (error) {
+  bookingPolicyReady=false;
+  bookingAccepting=false;
+  $('submit-btn').disabled=true;
+  $('reception-state').textContent='予約注意事項の確認に失敗したため、申請を停止しています。';
   console.error(error);
  }
 }
@@ -146,7 +172,7 @@ $('instagram-availability').addEventListener('change',updateContactFields);
 updateContactFields();
 $('booking-form').addEventListener('submit',async e=>{
  e.preventDefault();if(loading||!selectedDay||!selectedTime)return;
- if (!bookingAccepting) {
+ if (!bookingAccepting || !bookingPolicyReady) {
    const notice = $('result');
    notice.className = 'status error';
    notice.textContent = '現在、予約申請の受付は停止しています。';
@@ -164,8 +190,16 @@ $('booking-form').addEventListener('submit',async e=>{
    $('instagram-availability').focus();return;
  }
  const hasInstagram=instagramChoice==='yes';
+ const kana=$('customer-kana').value.trim();
+ if (!/^[ァ-ヶー・　 ]{2,100}$/.test(kana)) {
+   alert('フリガナは全角カタカナで入力してください。');$('customer-kana').focus();return;
+ }
+ if (bookingPolicyVersion!==null && !$('booking-policy-consent').checked) {
+   alert('注意事項・キャンセル規定を確認して同意してください。');return;
+ }
  const data={p_day:selectedDay,p_time:selectedTime,p_menu_name:chosen?.name,
-  p_customer_name:$('customer-name').value.trim(),p_phone:$('phone').value.trim(),
+  p_customer_name:$('customer-name').value.trim(),p_customer_name_kana:kana,
+  p_policy_version:bookingPolicyVersion,p_phone:$('phone').value.trim(),
   p_visit_type:visitType,
   p_instagram_available:hasInstagram,
   p_instagram_id:hasInstagram?$('instagram-id').value.trim():'',
@@ -175,11 +209,11 @@ $('booking-form').addEventListener('submit',async e=>{
  if(!confirm(`【予約申請の確認】\n${selectedDay} ${selectedTime}\n${chosen.name}\n${data.p_customer_name}様\nご来店区分：${visitType==='first'?'初回':'再来'}\n※予約確定ではありません。\n\nこの内容で申請しますか？`))return;
  const result=$('result');result.className='status';result.textContent='申請中...';
  const btn=$('submit-btn');loading=true;btn.disabled=true;
- try{const number=await api('rpc/salon_submit_booking_v3',{method:'POST',body:data});
+ try{const number=await api('rpc/salon_submit_booking_v4',{method:'POST',body:data});
   result.className='status success';result.textContent=`予約申請を受け付けました。\n受付番号：${number}\n\n現在は仮受付です。サロンからの連絡をお待ちください。\n※テスト用ページです。`;
   $('booking-form').classList.add('hidden');loadSlots().catch(console.error);
  }catch(err){result.className='status error';result.textContent=`申請できませんでした：${err.message}\n空き枠を再確認してください。`;}
  finally{loading=false;btn.disabled=false;}
 });
-(async()=>{await Promise.all([getMenus(),getOpenDays(),getAccepting()]);render();})();
+(async()=>{await Promise.all([getMenus(),getOpenDays(),getAccepting(),getPolicy()]);render();})();
 </script></body></html>
