@@ -201,7 +201,8 @@ function addBookingTools(card, b) {
       link.style.alignSelf = 'center';
       contactButtons.append(link);
     }
-  } else if (b.contact_method === 'email' && b.email) {
+  }
+  if (b.email) {
     const link = extraElement('a', 'メールアプリを開く');
     link.href = 'mailto:' + b.email + '?subject=' + encodeURIComponent('eyelash salon ご予約のご案内')
       + '&body=' + encodeURIComponent(contactArea.value);
