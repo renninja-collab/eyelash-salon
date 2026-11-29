@@ -392,7 +392,7 @@ async function loadBookings() {
   list.replaceChildren();list.textContent='読み込み中...';
   try {
     const rows=await api(
-      'salon_bookings?select=id,booking_number,customer_name,phone,contact_method,email,instagram_id,menu_name,price_yen,off_choice,start_at,end_at,status,customer_notes,admin_notes,created_at&order=created_at.desc&limit=100'
+      'salon_bookings?select=id,booking_number,customer_name,visit_type,phone,contact_method,email,instagram_id,menu_name,price_yen,off_choice,start_at,end_at,status,customer_notes,admin_notes,created_at&order=created_at.desc&limit=100'
     );
     const showing=$('booking-filter').value==='pending'
       ? rows.filter(x=>x.status==='pending') : rows;
@@ -407,6 +407,7 @@ async function loadBookings() {
       bookingField(card,'日時',`${bookingDate(b.start_at)} 〜 ${bookingDate(b.end_at)}`);
       bookingField(card,'メニュー',`${b.menu_name}（${Number(b.price_yen).toLocaleString()}円）`);
       bookingField(card,'お名前',b.customer_name);
+      bookingField(card,'初回・再来',({first:'初回',repeat:'再来'})[b.visit_type] || '未登録（変更前の予約）');
       bookingField(card,'電話',b.phone);
       bookingField(card,'連絡方法',b.contact_method==='instagram' ? 'Instagram DM' : 'メール');
       if (b.instagram_id) bookingField(card,'Instagram ID','@' + b.instagram_id);
