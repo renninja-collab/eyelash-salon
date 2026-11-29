@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>eyelash salon | 顧客台帳（管理者専用）</title>
+<style>
+:root{--bg:#faf7f2;--paper:#fffdfa;--ink:#493b33;--muted:#8d7d72;--line:#e9e0d7;--accent:#9b7b68;--danger:#ad514a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.65 -apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",sans-serif}
+main{max-width:590px;margin:0 auto;padding:25px 15px 65px}header{text-align:center;margin-bottom:20px}
+h1{font:normal 30px Georgia,serif;margin:3px 0}h2{font-size:17px;margin:0 0 10px}
+.panel{background:var(--paper);border:1px solid var(--line);padding:18px;margin:14px 0;border-radius:16px}
+input,select,textarea,button{font:inherit}input,select,textarea{width:100%;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:9px;padding:10px;font-size:16px}
+textarea{min-height:80px;resize:vertical}label{display:block;font-size:13px;font-weight:600;margin:12px 0 5px}
+button{border:0;border-radius:9px;background:var(--accent);color:#fff;padding:11px 14px;min-height:42px;font-weight:600;cursor:pointer}
+button.secondary{background:#ede6df;color:var(--ink)}button.danger{background:#fff1ef;color:var(--danger);border:1px solid #edcfca}
+button:disabled{opacity:.5}.row{display:flex;gap:10px;align-items:center}.row>*{flex:1;min-width:0}
+.hidden{display:none!important}.muted{color:var(--muted);font-size:12px}.status{white-space:pre-wrap;background:#f3ede7;padding:12px;border-radius:10px;margin:12px 0}
+.status.error{color:#a03933;background:#fff0ec}.status.success{color:#275e3a;background:#eef7eb}
+.item{border:1px solid var(--line);border-radius:10px;background:white;padding:10px;margin:8px 0}
+.item button{width:100%;text-align:left;background:none;color:var(--ink);padding:5px}
+.item small{display:block;color:var(--muted)}.list{max-height:490px;overflow:auto}
+a{color:var(--accent)}.metric{font-size:20px;font-weight:700}
+</style></head><body><main>
+<header><div class="muted">PRIVATE EYELASH SALON</div><h1>お客様管理</h1>
+<a href="./admin-bookings.html">予約管理画面に戻る</a></header>
+<section class="panel" id="login-panel">
+<h2>管理者ログイン</h2>
+<form id="login-form"><label for="login-email">メールアドレス</label><input id="login-email" type="email" required autocomplete="username">
+<label for="login-password">パスワード</label><input id="login-password" type="password" required autocomplete="current-password">
+<button style="width:100%;margin-top:15px" type="submit" id="login-btn">ログイン</button></form>
+<p class="muted">予約管理と同じ管理者アカウントを使用します。顧客情報は認証後のみ取得します。</p>
+</section>
+<div id="private-area" class="hidden">
+<section class="panel">
+<div class="row"><strong>管理者専用・顧客番号は非公開</strong><button class="secondary" type="button" id="logout-btn">ログアウト</button></div>
+<p class="muted">既存の顧客番号1〜46番を引き継げます。新規番号は47番から自動付与。お客様には番号を通知しません。</p>
+</section>
+<section class="panel"><h2>お客様を探す</h2>
+<input id="customer-search" placeholder="名前・フリガナ・電話番号・番号で検索" aria-label="顧客検索">
+<div class="row" style="margin-top:10px"><button id="reload-btn" class="secondary" type="button">一覧を更新</button><span id="count" class="muted">読み込み中...</span></div>
+<div id="customer-list" class="list" aria-live="polite"></div>
+</section>
+<section class="panel"><h2>顧客を追加</h2>
+<p class="muted">過去のお客様は既存番号（1〜46）を入力。新しいお客様は番号を空欄にすると47番以降が自動発行されます。予約だけでは番号は発行されません。</p>
+<label for="new-number">既存番号（過去のお客様のみ・任意）</label><input id="new-number" type="number" inputmode="numeric" min="1" max="46" placeholder="例：23（新規は空欄）">
+<label for="new-name">お名前（フルネーム・必須）</label><input id="new-name" maxlength="80" placeholder="例：山田 花子">
+<label for="new-kana">フリガナ（わかれば入力）</label><input id="new-kana" maxlength="100" placeholder="例：ヤマダ ハナコ">
+<label for="new-phone">電話番号（任意）</label><input id="new-phone" type="tel" maxlength="20">
+<label for="new-email">メールアドレス（任意）</label><input id="new-email" type="email" maxlength="254">
+<label for="new-instagram">Instagram ID（任意）</label><input id="new-instagram" maxlength="30">
+<label for="new-past-count">過去の来店回数（把握できている分）</label><input id="new-past-count" type="number" min="0" max="10000" value="0">
+<label for="new-past-last">過去の最終来店日（わかれば）</label><input id="new-past-last" type="date">
+<button type="button" id="new-save" style="width:100%;margin-top:14px">顧客を登録する</button>
+</section>
+<section class="panel hidden" id="customer-detail">
+<h2 id="detail-title">お客様情報</h2>
+<div id="detail-counts" class="status"></div>
+<div class="row"><div><label for="edit-name">お名前</label><input id="edit-name" maxlength="80"></div><div><label for="edit-kana">フリガナ</label><input id="edit-kana" maxlength="100"></div></div>
+<label for="edit-phone">電話番号</label><input id="edit-phone" type="tel" maxlength="20">
+<label for="edit-email">メールアドレス</label><input id="edit-email" type="email" maxlength="254">
+<label for="edit-instagram">Instagram ID</label><input id="edit-instagram" maxlength="30">
+<label for="edit-past-count">移行前の来店回数（わかる範囲）</label><input id="edit-past-count" type="number" min="0" max="10000">
+<div class="row"><div><label for="edit-past-first">移行前の初回来店日</label><input id="edit-past-first" type="date"></div><div><label for="edit-past-last">移行前の最終来店日</label><input id="edit-past-last" type="date"></div></div>
+<label for="edit-note">顧客管理メモ</label><textarea id="edit-note" maxlength="2000" placeholder="施術時に気をつけたい点など（管理者専用）"></textarea>
+<button id="edit-save" type="button" style="width:100%;margin-top:10px">お客様情報を保存</button>
+<h2 style="margin-top:25px">来店履歴</h2><div id="visits-list">読み込み中...</div>
+<div class="status"><strong>過去の来店を追加</strong>
+<p class="muted">紙の記録にある過去来店日を登録できます。予約データがない場合でも記録できます。</p>
+<label for="visit-day">来店日</label><input id="visit-day" type="date">
+<label for="visit-notes">施術後メモ</label><textarea id="visit-notes" maxlength="2000" placeholder="施術後の気づき・次回へのメモ"></textarea>
+<button id="visit-save" type="button">来店履歴を追加</button></div>
+<h2 style="margin-top:25px">紐付いた予約</h2><div id="linked-bookings" class="muted">読み込み中...</div>
+</section>
+<section class="panel"><h2>来店分析・初回／再来別の売上</h2>
+<p class="muted">来店件数は「来店完了」または顧客台帳に登録された来店履歴から集計。売上の初回／再来区分は予約フォームで申告された区分を使います。</p>
+<div class="row"><input id="report-month" type="month" aria-label="集計月"><button id="report-reload" type="button" class="secondary">集計</button></div>
+<div id="report-result" class="status">読み込み中...</div>
+<p class="muted">「再来割合」は来店件数に占める再来の割合。初回来店者が何人再予約したかという意味の「リピート率」とは異なります。</p>
+</section>
+</div>
+<div id="message" class="status hidden" role="status" aria-live="polite"></div>
+</main><script>
+'use strict';
+const DB='https://jpiyjtwdnqgfjdvmvxgq.supabase.co';
+const KEY='sb_publishable_0WJdc3bQYjImcdamMrF4aw_T-bOzFAk';
+const STORAGE='eyelash-salon-admin-session-v1';
+const el=id=>document.getElementById(id);
+let session=null,customers=[],active=null,visits=[];
+const setMessage=(s,error=false)=>{el('message').className='status '+(error?'error':'success');el('message').textContent=s;};
+const clearMessage=()=>el('message').className='hidden';
+const digits=s=>String(s||'').replace(/[^0-9]/g,'');
+const num=(s,d=0)=>Number.isFinite(Number(s))?Number(s):d;
+const jpDate=d=>d?new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(d+'T12:00:00+09:00')):'未記録';
+const dateJst=t=>t?new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(t)):'未記録';
+function safeError(r,d){return new Error(d?.message||d?.error_description||d?.msg||'通信エラー ('+r.status+')');}
+async function auth(path,body,token){
+ const res=await fetch(DB+'/auth/v1/'+path,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined});
+ let d={};try{d=await res.json();}catch{}if(!res.ok)throw safeError(res,d);return d;
+}
+function saveSession(d){session={access_token:d.access_token,refresh_token:d.refresh_token,
+ expires_at:d.expires_at||Math.floor(Date.now()/1000)+(d.expires_in||3600),email:d.user?.email||session?.email||''};
+ sessionStorage.setItem(STORAGE,JSON.stringify(session));}
+async function token(){
+ if(!session?.access_token)throw new Error('管理者ログインが必要です。');
+ if(session.expires_at&&Math.floor(Date.now()/1000)>=session.expires_at-90){
+  const refreshed=await auth('token?grant_type=refresh_token',{refresh_token:session.refresh_token});saveSession(refreshed);
+ }
+ return session.access_token;
+}
+async function api(path,opt={}){
+ const jwt=await token();
+ const res=await fetch(DB+'/rest/v1/'+path,{method:opt.method||'GET',headers:{apikey:KEY,Authorization:'Bearer '+jwt,
+ ...(opt.body?{'Content-Type':'application/json'}:{}),...(opt.prefer?{Prefer:opt.prefer}:{})},...(opt.body?{body:JSON.stringify(opt.body)}:{})});
+ let d=null;const raw=await res.text();try{d=raw?JSON.parse(raw):null;}catch{d={message:raw};}
+ if(!res.ok)throw safeError(res,d);return d;
+}
+function textNode(tag,value,cl){const n=document.createElement(tag);n.textContent=String(value??'');if(cl)n.className=cl;return n;}
+function divText(tag,value,container,cl){const n=textNode(tag,value,cl);container.append(n);return n;}
+function run(btn,task){if(btn.disabled)return;btn.disabled=true;clearMessage();Promise.resolve().then(task).catch(e=>{setMessage(e.message,true);console.error(e);}).finally(()=>btn.disabled=false);}
+function showApp(){el('login-panel').classList.add('hidden');el('private-area').classList.remove('hidden');refresh().catch(e=>setMessage(e.message,true));}
+function showLogin(){el('login-panel').classList.remove('hidden');el('private-area').classList.add('hidden');el('customer-detail').classList.add('hidden');}
+async function refresh(){
+ customers=await api('salon_customers?select=*&order=customer_number.asc&limit=1000');
+ renderList();
+ const chosen=new URLSearchParams(location.search).get('customer');
+ if(chosen&&customers.some(c=>String(c.id)===chosen))await openCustomer(Number(chosen));
+ else if(active&&customers.some(c=>c.id===active.id))await openCustomer(active.id);
+ await report();
+}
+function renderList(){
+ const term=el('customer-search').value.trim().toLowerCase();
+ const matches=customers.filter(c=>([c.customer_number,c.name,c.name_kana,c.phone,c.email,c.instagram_username]
+  .some(x=>String(x??'').toLowerCase().includes(term)||digits(term).length>=4&&digits(x).includes(digits(term)))));
+ el('count').textContent=matches.length+'件 / '+customers.length+'件';
+ const list=el('customer-list');list.replaceChildren();
+ if(!matches.length){list.textContent='該当するお客様がいません。';return;}
+ for(const c of matches){
+  const item=textNode('div','','item');
+  const btn=textNode('button','No.'+c.customer_number+'　'+c.name);
+  btn.type='button';btn.addEventListener('click',()=>openCustomer(c.id).catch(e=>setMessage(e.message,true)));
+  item.append(btn);
+  item.append(textNode('small',(c.name_kana||'フリガナ未登録')+(c.phone?'　'+c.phone:'')));
+  list.append(item);
+ }
+}
+async function openCustomer(id){
+ const c=customers.find(x=>x.id===id);if(!c)return;
+ active=c;
+ history.replaceState(null,'','./customers.html?customer='+encodeURIComponent(id));
+ el('customer-detail').classList.remove('hidden');
+ el('detail-title').textContent='顧客 No.'+c.customer_number+'　'+c.name;
+ const pairs={'edit-name':c.name,'edit-kana':c.name_kana,'edit-phone':c.phone,'edit-email':c.email,
+ 'edit-instagram':c.instagram_username,'edit-past-count':c.historical_visit_count,
+ 'edit-past-first':c.historical_first_visit,'edit-past-last':c.historical_last_visit,'edit-note':c.treatment_notes};
+ for(const [key,value] of Object.entries(pairs))el(key).value=value??'';
+ el('visits-list').textContent='読み込み中...';
+ el('linked-bookings').textContent='読み込み中...';
+ const [v,b]=await Promise.all([
+  api('salon_customer_visits?select=id,booking_id,visited_on,treatment_notes&customer_id=eq.'+id+'&order=visited_on.desc,id.desc&limit=500'),
+  api('salon_bookings?select=id,booking_number,start_at,status,attendance_status,menu_name&customer_id=eq.'+id+'&order=start_at.desc&limit=100')
+ ]);
+ visits=v||[];
+ const total=num(c.historical_visit_count)+visits.length;
+ const dates=[c.historical_last_visit,...visits.map(x=>x.visited_on)].filter(Boolean).sort();
+ const older=c.customer_number<=46&&num(c.historical_visit_count)===0;
+ el('detail-counts').textContent='管理上の来店記録：'+total+'回'
+  +(older?'（既存のお客様の過去回数は未入力）':'')
+  +'\n前回来店日：'+(dates.length?jpDate(dates.at(-1)):'未登録')
+  +'\n初回来店日：'+(c.historical_first_visit?jpDate(c.historical_first_visit):(visits.length?jpDate(visits.map(x=>x.visited_on).sort()[0]):'未登録'));
+ const list=el('visits-list');list.replaceChildren();
+ if(!visits.length)list.textContent='移行後の来店履歴はまだありません。';
+ for(const visit of visits){
+  const block=textNode('div','','item');
+  divText('strong',jpDate(visit.visited_on),block);
+  divText('p',visit.treatment_notes||'施術後メモなし',block,'muted');
+  const editBtn=textNode('button','この日のメモを編集','secondary');editBtn.type='button';
+  editBtn.addEventListener('click',()=>editVisit(visit));
+  block.append(editBtn);list.append(block);
+ }
+ const linked=el('linked-bookings');linked.replaceChildren();
+ if(!b?.length)linked.textContent='紐付けされた予約はありません。';
+ for(const x of b){divText('div',(x.booking_number||'予約')+'　'+dateJst(x.start_at)+'　'+x.menu_name+'　'+
+ ({completed:'来店完了',no_show:'未来店',unmarked:'未記録'}[x.attendance_status]||x.status),linked,'item');}
+}
+async function editVisit(v){
+ const note=prompt('施術後メモを編集してください。',v.treatment_notes||'');
+ if(note===null)return;
+ if(note.length>2000){setMessage('メモは2000文字以内にしてください。',true);return;}
+ await api('salon_customer_visits?id=eq.'+v.id,{method:'PATCH',body:{treatment_notes:note,updated_at:new Date().toISOString()},prefer:'return=representation'});
+ await openCustomer(active.id);setMessage('メモを保存しました。');
+}
+async function createCustomer(){
+ const name=el('new-name').value.trim(),number=el('new-number').value.trim();
+ if(!name)throw new Error('お名前を入力してください。');
+ if(number&&(!/^\d+$/.test(number)||Number(number)<1||Number(number)>46))
+  throw new Error('既存番号は1〜46のみ指定できます。');
+ const same=customers.filter(c=>digits(el('new-phone').value).length>=10&&digits(c.phone)===digits(el('new-phone').value)||
+  c.name===name&&name.length>1);
+ if(same.length&&!confirm('同名・同じ電話番号のお客様がいます。重複登録にならないか確認しましたか？'))return;
+ const body={name,name_kana:el('new-kana').value.trim()||null,phone:el('new-phone').value.trim()||null,
+ email:el('new-email').value.trim()||null,instagram_username:el('new-instagram').value.trim()||null,
+ historical_visit_count:num(el('new-past-count').value),historical_last_visit:el('new-past-last').value||null};
+ if(number)body.customer_number=Number(number);
+ const results=await api('salon_customers',{method:'POST',body,prefer:'return=representation'});
+ if(!results?.[0])throw new Error('顧客の登録を確認できません。');
+ await refresh();await openCustomer(results[0].id);setMessage('顧客 No.'+results[0].customer_number+' を登録しました。');
+}
+async function updateCustomer(){
+ if(!active)return;
+ const name=el('edit-name').value.trim();
+ if(!name)throw new Error('名前を入力してください。');
+ const payload={name,name_kana:el('edit-kana').value.trim()||null,phone:el('edit-phone').value.trim()||null,
+ email:el('edit-email').value.trim()||null,instagram_username:el('edit-instagram').value.trim()||null,
+ historical_visit_count:num(el('edit-past-count').value),
+ historical_first_visit:el('edit-past-first').value||null,historical_last_visit:el('edit-past-last').value||null,
+ treatment_notes:el('edit-note').value.trim()||null,updated_at:new Date().toISOString()};
+ if(payload.treatment_notes&&payload.treatment_notes.length>2000)throw new Error('メモは2000文字までです。');
+ const rows=await api('salon_customers?id=eq.'+active.id,{method:'PATCH',body:payload,prefer:'return=representation'});
+ if(!rows?.length)throw new Error('更新を確認できません。');
+ await refresh();setMessage('お客様の情報を保存しました。');
+}
+async function createVisit(){
+ if(!active)throw new Error('お客様を選択してください。');
+ const date=el('visit-day').value,notes=el('visit-notes').value.trim();
+ if(!date)throw new Error('来店日を選択してください。');
+ if(date>new Date(Date.now()+9*3600000).toISOString().slice(0,10))throw new Error('未来の日付は入力できません。');
+ if(!confirm(active.name+' の '+date+' の来店記録を追加しますか？'))return;
+ await api('salon_customer_visits',{method:'POST',body:{customer_id:active.id,visited_on:date,treatment_notes:notes},prefer:'return=representation'});
+ el('visit-day').value='';el('visit-notes').value='';
+ await openCustomer(active.id);setMessage('来店履歴を追加しました。');
+}
+async function report(){
+ const month=el('report-month').value;
+ if(!month)return;
+ const rows=await api('rpc/salon_admin_customer_analytics',{method:'POST',body:{p_month:month+'-01'}});
+ const x=rows?.[0]||{};
+ const visits=Number(x.visit_count||0),repeats=Number(x.repeat_visit_count||0);
+ const rate=visits?((repeats/visits)*100).toFixed(1)+'%':'データなし';
+ el('report-result').textContent=month+' の実来店件数：'+visits+'件'
+  +'\n初回来店：'+Number(x.first_visit_count||0)+'件 / 再来：'+repeats+'件'
+  +'\n再来割合：'+rate
+  +'\n\n【入金済み売上（予約時の申告区分）】'
+  +'\n初回：'+Number(x.first_revenue_yen||0).toLocaleString()+'円'
+  +'\n再来：'+Number(x.repeat_revenue_yen||0).toLocaleString()+'円'
+  +'\n区分不明：'+Number(x.unknown_revenue_yen||0).toLocaleString()+'円';
+}
+el('login-form').addEventListener('submit',e=>{e.preventDefault();run(el('login-btn'),async()=>{
+ const d=await auth('token?grant_type=password',{email:el('login-email').value.trim(),password:el('login-password').value});
+ saveSession(d);
+ if(await api('rpc/salon_is_admin',{method:'POST',body:{}})!==true) {
+  session=null;sessionStorage.removeItem(STORAGE);throw new Error('管理者権限がありません。');
+ }
+ el('login-password').value='';showApp();
+});});
+el('logout-btn').addEventListener('click',()=>{session=null;sessionStorage.removeItem(STORAGE);customers=[];active=null;showLogin();});
+el('customer-search').addEventListener('input',renderList);
+el('reload-btn').addEventListener('click',()=>run(el('reload-btn'),refresh));
+el('new-save').addEventListener('click',()=>run(el('new-save'),createCustomer));
+el('edit-save').addEventListener('click',()=>run(el('edit-save'),updateCustomer));
+el('visit-save').addEventListener('click',()=>run(el('visit-save'),createVisit));
+el('report-reload').addEventListener('click',()=>run(el('report-reload'),report));
+el('report-month').value=new Date(Date.now()+9*3600000).toISOString().slice(0,7);
+(async()=>{
+ try{
+  const prev=sessionStorage.getItem(STORAGE);
+  if(prev){
+   session=JSON.parse(prev);
+   if(await api('rpc/salon_is_admin',{method:'POST',body:{}})===true){showApp();return;}
+  }
+ }catch(e){console.info('Admin authentication required.');}
+ session=null;sessionStorage.removeItem(STORAGE);showLogin();
+})();
+</script></body></html>
