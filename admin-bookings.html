@@ -24,6 +24,9 @@
 <p class="muted">SupabaseのAuthenticationで作った管理者アカウントを使用します。</p>
 </section>
 <div id="admin-area" class="hidden">
+<section class="panel"><h2>顧客台帳・来店履歴</h2>
+<p class="muted">番号は運営者専用。氏名・フリガナ・電話番号で検索できます。既存の番号1〜46番を登録でき、新規のお客様は47番から発行します。</p>
+<a href="./customers.html" style="display:block;padding:12px;background:#eee5df;border-radius:10px;text-decoration:none;text-align:center;font-weight:600;color:var(--ink)">お客様管理ページを開く</a></section>
 <section class="panel"><div class="toprow"><div><strong>ログイン中</strong><div id="user-label" class="muted"></div></div><button class="secondary" id="logout-btn">ログアウト</button></div></section>
 <section class="panel">
 <h2>営業日を設定</h2>
@@ -86,6 +89,15 @@
 <div class="row"><button id="extra-menu-save" type="button">メニューを保存</button><button id="extra-menu-refresh" class="secondary" type="button">一覧を更新</button></div>
 <p id="extra-menu-status" class="muted" aria-live="polite">メニューを確認中...</p>
 </section>
+<section class="panel" id="admin-policy-panel">
+<h2>予約前の注意事項・キャンセル規定</h2>
+<p class="muted">内容は未決定なので初期状態は非公開です。本文を作成して公開した場合にだけ、予約フォームに表示され同意が必須になります。</p>
+<label for="policy-content">注意事項の本文（最大5000文字）</label>
+<textarea id="policy-content" maxlength="5000" rows="8" style="width:100%;min-height:160px;font:inherit;padding:12px;border:1px solid var(--line);border-radius:10px" placeholder="今後ここで正式なキャンセル規定・注意事項を編集します。"></textarea>
+<div class="dayline"><input id="policy-publish" type="checkbox"><label for="policy-publish">注意事項をお客様の予約フォームに公開する</label></div>
+<div class="row"><button id="policy-save" type="button">本文・公開設定を保存</button><button id="policy-reload" class="secondary" type="button">再読み込み</button></div>
+<p class="muted" id="policy-status">読み込み中...</p>
+</section>
 <section class="panel" id="booking-panel">
 <h2>予約申請の確認</h2>
 <p class="muted">新しい予約は「仮受付」になります。承認・お断りを選んだあと、お客様にはInstagram DMまたはメールで手動連絡してください。自動通知はまだありません。</p>
@@ -111,6 +123,8 @@
 <div class="footer">管理者だけが変更できるよう、Supabase側のアクセス制限を使用しています。</div>
 </main>
 <script src="./admin-extra.js"></script>
+<script src="./admin-policy.js"></script>
+<script src="./admin-customer-tools.js"></script>
 <script>
 'use strict';
 // このキーは公開用（publishable）。secret / service_role キーは絶対に書かないでください。
@@ -191,6 +205,7 @@ function showAdmin() {
   $('admin-area').classList.remove('hidden');
   $('user-label').textContent = session?.email || '管理者';
   if (typeof loadExtraAdmin === 'function') loadExtraAdmin();
+  if (typeof loadBookingPolicyAdmin === 'function') loadBookingPolicyAdmin().catch(e=>showMessage('注意事項の取得に失敗：'+e.message,'error'));
 }
 function showLogin() {
   $('login-panel').classList.remove('hidden');
@@ -392,7 +407,7 @@ async function loadBookings() {
   list.replaceChildren();list.textContent='読み込み中...';
   try {
     const rows=await api(
-      'salon_bookings?select=id,booking_number,customer_name,visit_type,phone,contact_method,email,instagram_id,menu_name,price_yen,off_choice,start_at,end_at,status,customer_notes,admin_notes,created_at&order=created_at.desc&limit=100'
+      'salon_bookings?select=id,booking_number,customer_id,customer_name,customer_name_kana,attendance_status,visit_type,phone,contact_method,email,instagram_id,menu_name,price_yen,off_choice,start_at,end_at,status,customer_notes,admin_notes,created_at&order=created_at.desc&limit=100'
     );
     const showing=$('booking-filter').value==='pending'
       ? rows.filter(x=>x.status==='pending') : rows;
@@ -407,6 +422,7 @@ async function loadBookings() {
       bookingField(card,'日時',`${bookingDate(b.start_at)} 〜 ${bookingDate(b.end_at)}`);
       bookingField(card,'メニュー',`${b.menu_name}（${Number(b.price_yen).toLocaleString()}円）`);
       bookingField(card,'お名前',b.customer_name);
+      if (b.customer_name_kana) bookingField(card,'フリガナ',b.customer_name_kana);
       bookingField(card,'初回・再来',({first:'初回',repeat:'再来'})[b.visit_type] || '未登録（変更前の予約）');
       bookingField(card,'電話',b.phone);
       bookingField(card,'連絡方法',b.contact_method==='instagram' ? 'Instagram DM' : 'メール');
@@ -748,6 +764,7 @@ if (b.status === 'pending' || b.status === 'confirmed') {
       card.append(historyPanel);
 
       if (typeof addBookingTools === 'function') addBookingTools(card, b);
+      if (typeof bookingCustomerTools === 'function') bookingCustomerTools(card, b);
       list.append(card);
     }
   } catch(e) {
