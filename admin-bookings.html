@@ -497,6 +497,42 @@ if (b.status === 'pending' || b.status === 'confirmed') {
   card.append(moveBtn, editor);
 }
 
+      create or replace function public.salon_admin_withdraw_proposal(
+  p_proposal_id bigint
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_booking_id bigint;
+begin
+  if auth.uid() is null or not coalesce(public.salon_is_admin(), false) then
+    raise exception 'Admin access required.' using errcode = '42501';
+  end if;
+
+  update public.salon_booking_proposals
+  set status = 'withdrawn', resolved_at = now()
+  where id = p_proposal_id and status = 'proposed'
+  returning booking_id into v_booking_id;
+  if not found then raise exception 'No active proposal found.'; end if;
+
+  return pg_catalog.jsonb_build_object('booking_id',v_booking_id,'status','withdrawn');
+end;
+$$;
+
+revoke all on function public.salon_admin_propose_booking(bigint,date,text) from public, anon;
+revoke all on function public.salon_admin_confirm_proposal(bigint) from public, anon;
+revoke all on function public.salon_admin_withdraw_proposal(bigint) from public, anon;
+grant execute on function public.salon_admin_propose_booking(bigint,date,text) to authenticated;
+grant execute on function public.salon_admin_confirm_proposal(bigint) to authenticated;
+grant execute on function public.salon_admin_withdraw_proposal(bigint) to authenticated;
+
+select
+  to_regprocedure('public.salon_admin_propose_booking(bigint,date,text)') is not null as propose_ready,
+  to_regprocedure('public.salon_admin_confirm_proposal(bigint)') is not null as confirm_ready,
+  to_regprocedure('public.salon_admin_withdraw_proposal(bigint)') is not null as withdraw_ready;
       
       list.append(card);
     }
