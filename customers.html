@@ -141,7 +141,7 @@ function renderList(){
  if(!matches.length){list.textContent='該当するお客様がいません。';return;}
  for(const c of matches){
   const item=textNode('div','','item');
-  const btn=textNode('button','No.'+c.customer_number+'　'+c.name);
+  const btn=textNode('button',(c.customer_number?'No.'+c.customer_number:'採番待ち')+'　'+c.name);
   btn.type='button';btn.addEventListener('click',()=>openCustomer(c.id).catch(e=>setMessage(e.message,true)));
   item.append(btn);
   item.append(textNode('small',(c.name_kana||'フリガナ未登録')+(c.phone?'　'+c.phone:'')));
