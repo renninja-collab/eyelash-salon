@@ -496,7 +496,66 @@ if (b.status === 'pending' || b.status === 'confirmed') {
 
   card.append(moveBtn, editor);
 }
+      if (b.status === 'pending' || b.status === 'confirmed') {
+        const panel = document.createElement('details');
+        panel.style.marginTop = '12px';
 
+        const heading = document.createElement('summary');
+        heading.textContent = '別の日時を提案・確認';
+
+        const day = document.createElement('input');
+        day.type = 'date';
+
+        const time = document.createElement('input');
+        time.type = 'time';
+        time.step = '1800';
+
+        const save = document.createElement('button');
+        save.textContent = 'この日時を提案として保存';
+
+        const result = document.createElement('p');
+        result.className = 'muted';
+        result.textContent = '提案を保存しても元の予約日時は変わりません。';
+
+        const dayLabel = document.createElement('label');
+        dayLabel.textContent = '提案する日付';
+
+        const timeLabel = document.createElement('label');
+        timeLabel.textContent = '提案する開始時間';
+
+        panel.append(
+          heading, dayLabel, day,
+          timeLabel, time, save, result
+        );
+
+        save.addEventListener('click', () =>
+          runAction(save, async () => {
+            if (!day.value || !time.value) {
+              throw new Error('日時を入力してください。');
+            }
+
+            if (!confirm('この日時を提案として保存しますか？ 予約はまだ変更されません。')) {
+              return;
+            }
+
+            await api('rpc/salon_admin_propose_booking', {
+              method: 'POST',
+              body: {
+                p_booking_id: b.id,
+                p_day: day.value,
+                p_time: time.value
+              }
+            });
+
+            result.textContent = '提案保存済み：' + day.value + ' ' + time.value
+              + '。お客様にDMかメールで連絡してください。';
+
+            showMessage('提案を保存しました。元の予約日時は変更されていません。', 'success');
+          })
+        );
+
+        card.append(panel);
+      }
      /* 
      create or replace function public.salon_admin_withdraw_proposal(
   p_proposal_id bigint
