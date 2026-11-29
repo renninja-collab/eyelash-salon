@@ -17,9 +17,15 @@
 <form id="booking-form">
 <label for="customer-name">お名前（必須）</label><input id="customer-name" maxlength="80" autocomplete="name" required>
 <label for="phone">電話番号（必須）</label><input id="phone" inputmode="tel" type="tel" maxlength="20" autocomplete="tel" placeholder="09012345678" required>
-<label for="contact-method">希望する連絡方法</label><select id="contact-method"><option value="instagram">Instagram DM</option><option value="email">メール</option></select>
-<div id="insta-field"><label for="instagram-id">Instagram ID（必須）</label><input id="instagram-id" maxlength="31" placeholder="@account_name"></div>
-<div id="email-field" class="hidden"><label for="contact-email">メールアドレス（必須）</label><input id="contact-email" type="email" maxlength="254" autocomplete="email"></div>
+<label for="instagram-availability">Instagramアカウントの有無（必須）</label>
+<select id="instagram-availability" required>
+<option value="">選択してください</option>
+<option value="yes">ある（Instagram DMで連絡）</option>
+<option value="no">ない（メールで連絡）</option>
+</select>
+<div id="insta-field" class="hidden"><label for="instagram-id">Instagram ID（アカウントがある場合は必須）</label><input id="instagram-id" maxlength="31" placeholder="@account_name" autocomplete="off"></div>
+<div id="email-field"><label for="contact-email" id="email-label">メールアドレス（Instagramがない場合は必須）</label><input id="contact-email" type="email" maxlength="254" autocomplete="email" placeholder="example@example.com"></div>
+<p id="contact-hint" class="note" aria-live="polite">Instagramがある場合はIDが必須、ない場合はメールアドレスが必須です。</p>
 <label for="off">オフの希望</label><select id="off"><option value="unknown">相談したい・わからない</option><option value="no">オフなし</option><option value="yes">オフあり</option></select>
 <label for="notes">ご要望（任意・500文字以内）</label><textarea id="notes" maxlength="500" placeholder="注意事項や希望があればご記入ください"></textarea>
 <div class="consent"><input id="consent" type="checkbox" required><label for="consent">申請内容がサロンの予約管理に保存され、メールまたはInstagram DMで確認の連絡を受けることに同意します。申請時点では予約は確定しません。</label></div>
@@ -111,11 +117,23 @@ function pickTime(t){selectedTime=t;
 $('prev').addEventListener('click',()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);resetSelection();render();});
 $('next').addEventListener('click',()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);resetSelection();render();});
 $('menu').addEventListener('change',()=>{selectedTime='';$('request-panel').classList.add('hidden');if(selectedDay)loadSlots();});
-$('contact-method').addEventListener('change',()=>{
- const email=$('contact-method').value==='email';$('email-field').classList.toggle('hidden',!email);$('insta-field').classList.toggle('hidden',email);
- $('contact-email').required=email;$('instagram-id').required=!email;
-});
-$('contact-method').dispatchEvent(new Event('change'));
+function updateContactFields() {
+ const choice=$('instagram-availability').value;
+ const withInstagram=choice==='yes', withoutInstagram=choice==='no';
+ $('insta-field').classList.toggle('hidden',!withInstagram);
+ $('instagram-id').required=withInstagram;
+ $('contact-email').required=withoutInstagram;
+ $('email-label').textContent=withInstagram
+   ? 'メールアドレス（任意・予備の連絡先）'
+   : 'メールアドレス（Instagramがない場合は必須）';
+ $('contact-hint').textContent=withInstagram
+   ? 'Instagram IDは必須です。メールアドレスは任意で登録できます。'
+   : withoutInstagram
+     ? 'Instagramがなくても予約できます。ご連絡のためメールアドレスを入力してください。'
+     : 'Instagramアカウントの有無を選んでください。';
+}
+$('instagram-availability').addEventListener('change',updateContactFields);
+updateContactFields();
 $('booking-form').addEventListener('submit',async e=>{
  e.preventDefault();if(loading||!selectedDay||!selectedTime)return;
  if (!bookingAccepting) {
@@ -125,16 +143,22 @@ $('booking-form').addEventListener('submit',async e=>{
    return;
  }
  const chosen=menus.find(x=>x.name===$('menu').value);
- const method=$('contact-method').value;
+ const instagramChoice=$('instagram-availability').value;
+ if (instagramChoice!=='yes' && instagramChoice!=='no') {
+   $('instagram-availability').focus();return;
+ }
+ const hasInstagram=instagramChoice==='yes';
  const data={p_day:selectedDay,p_time:selectedTime,p_menu_name:chosen?.name,
   p_customer_name:$('customer-name').value.trim(),p_phone:$('phone').value.trim(),
-  p_contact_method:method,p_contact_value:method==='email'?$('contact-email').value.trim():$('instagram-id').value.trim(),
+  p_instagram_available:hasInstagram,
+  p_instagram_id:hasInstagram?$('instagram-id').value.trim():'',
+  p_email:$('contact-email').value.trim(),
   p_off_choice:$('off').value,p_notes:$('notes').value.trim()};
  if(!$('consent').checked||!chosen)return;
  if(!confirm(`【予約申請の確認】\n${selectedDay} ${selectedTime}\n${chosen.name}\n${data.p_customer_name}様\n※予約確定ではありません。\n\nこの内容で申請しますか？`))return;
  const result=$('result');result.className='status';result.textContent='申請中...';
  const btn=$('submit-btn');loading=true;btn.disabled=true;
- try{const number=await api('rpc/salon_submit_booking',{method:'POST',body:data});
+ try{const number=await api('rpc/salon_submit_booking_v2',{method:'POST',body:data});
   result.className='status success';result.textContent=`予約申請を受け付けました。\n受付番号：${number}\n\n現在は仮受付です。サロンからの連絡をお待ちください。\n※公開前の動作確認ページです。`;
   $('booking-form').classList.add('hidden');loadSlots().catch(console.error);
  }catch(err){result.className='status error';result.textContent=`申請できませんでした：${err.message}\n空き枠を再確認してください。`;}
