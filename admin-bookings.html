@@ -24,6 +24,10 @@
 <p class="muted">SupabaseのAuthenticationで作った管理者アカウントを使用します。</p>
 </section>
 <div id="admin-area" class="hidden">
+<section class="panel"><h2>今日の予約・引継ぎメモ</h2>
+<p class="muted">当日の予約一覧と、お客様ごとのメインメモ・前回の「次回確認メモ」をまとめて確認できます。口頭・他サイトからの手入力予約もこちらから。</p>
+<a href="./schedule.html" style="display:block;text-align:center;background:#eee5df;color:var(--ink);padding:13px;border-radius:10px;font-weight:600">予約カレンダー・手入力予約を開く</a>
+</section>
 <section class="panel"><h2>顧客台帳・来店履歴</h2>
 <p class="muted">番号は運営者専用。氏名・フリガナ・電話番号で検索できます。既存の番号1〜46番を登録でき、新規のお客様は47番から発行します。</p>
 <a href="./customers.html" style="display:block;padding:12px;background:#eee5df;border-radius:10px;text-decoration:none;text-align:center;font-weight:600;color:var(--ink)">お客様管理ページを開く</a></section>
@@ -98,9 +102,25 @@
 <div class="row"><button id="policy-save" type="button">本文・公開設定を保存</button><button id="policy-reload" class="secondary" type="button">再読み込み</button></div>
 <p class="muted" id="policy-status">読み込み中...</p>
 </section>
+<section class="panel" id="mail-settings-panel">
+<h2>予約確定メール・前日メールの設定</h2>
+<p class="muted">このサイトから予約した方のみ、承認時の確定メール1通と、前日の確認メール1通を送ります。口頭・他サイトからの手入力予約には送りません。</p>
+<p class="muted">送信元の認証と実際のテスト受信が終わるまで、下の「自動メールを有効にする」はOFFのままにしてください。</p>
+<label for="mail-confirm-subject">確定メールの件名</label><input id="mail-confirm-subject" maxlength="160">
+<label for="mail-confirm-body">確定メールの本文</label>
+<textarea id="mail-confirm-body" maxlength="3000" style="width:100%;min-height:115px;font:inherit;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px"></textarea>
+<label for="mail-remind-subject">前日メールの件名</label><input id="mail-remind-subject" maxlength="160">
+<label for="mail-remind-body">前日メールの本文・最後の注意事項</label>
+<textarea id="mail-remind-body" maxlength="3000" style="width:100%;min-height:140px;font:inherit;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px"></textarea>
+<label for="mail-hour">前日の送信時刻（日本時間）</label>
+<select id="mail-hour"><option value="9">9時</option><option value="10">10時</option><option value="12">12時</option><option value="15">15時</option><option value="17">17時</option><option value="18" selected>18時</option><option value="19">19時</option><option value="20">20時</option></select>
+<div class="dayline"><input id="mail-enabled" type="checkbox"><label for="mail-enabled">自動メールを有効にする（送信元の設定と試験受信後）</label></div>
+<div class="row"><button id="mail-save" type="button">メール設定を保存</button><button id="mail-reload" class="secondary" type="button">配信状況を更新</button></div>
+<div id="mail-status" class="status" aria-live="polite">ログイン後に読み込みます。</div>
+</section>
 <section class="panel" id="booking-panel">
 <h2>予約申請の確認</h2>
-<p class="muted">新しい予約は「仮受付」になります。承認・お断りを選んだあと、お客様にはInstagram DMまたはメールで手動連絡してください。自動通知はまだありません。</p>
+<p class="muted">このサイトからの予約は「仮受付」で入り、承認すると確定します。メール送信の設定が有効であれば、お客様へ確定メールを自動送信します。無効の場合や他サイト・口頭予約の場合、連絡は手動で行ってください。日時変更は個別連絡です。</p>
 <div class="row" style="margin:12px 0"><div><label for="booking-filter">表示</label><select id="booking-filter"><option value="pending">仮受付のみ</option><option value="all">すべて（最新100件）</option></select></div><div style="align-self:end"><button class="secondary" id="reload-bookings" style="width:100%">予約一覧を更新</button></div></div>
 <div class="status" style="margin:12px 0"><strong>予約申請のテスト受付：</strong><span id="booking-switch-state">確認中...</span><p class="muted">テスト時だけONにして、終わったらOFFに戻してください。本番公開前にはスパム対策や通知設定が必要です。</p><button id="booking-toggle" class="secondary" type="button">受付状態を変更</button></div>
 <div id="booking-list" class="muted" aria-live="polite">予約一覧を読み込みます。</div>
@@ -124,6 +144,7 @@
 </main>
 <script src="./admin-extra.js"></script>
 <script src="./admin-policy.js"></script>
+<script src="./admin-mail.js"></script>
 <script src="./admin-customer-tools.js"></script>
 <script>
 'use strict';
@@ -206,6 +227,7 @@ function showAdmin() {
   $('user-label').textContent = session?.email || '管理者';
   if (typeof loadExtraAdmin === 'function') loadExtraAdmin();
   if (typeof loadBookingPolicyAdmin === 'function') loadBookingPolicyAdmin().catch(e=>showMessage('注意事項の取得に失敗：'+e.message,'error'));
+  if (typeof salonMailInit === 'function') salonMailInit().catch(e=>showMessage('自動メール設定の取得に失敗：'+e.message,'error'));
 }
 function showLogin() {
   $('login-panel').classList.remove('hidden');
