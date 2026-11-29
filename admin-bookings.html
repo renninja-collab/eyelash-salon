@@ -553,7 +553,82 @@ if (b.status === 'pending' || b.status === 'confirmed') {
             showMessage('提案を保存しました。元の予約日時は変更されていません。', 'success');
           })
         );
+// STEP 39: Confirm or withdraw a proposal
+        const proposalActions = document.createElement('div');
+        proposalActions.style.marginTop = '12px';
+        panel.append(proposalActions);
 
+        async function loadProposalActions() {
+          proposalActions.replaceChildren();
+
+          const rows = await api(
+            'salon_booking_proposals?select=id,proposed_start_at'
+            + '&booking_id=eq.' + b.id
+            + '&status=eq.proposed&limit=1'
+          );
+
+          if (!rows.length) {
+            proposalActions.textContent = '有効な提案はありません。';
+            return;
+          }
+
+          const p = rows[0];
+
+          const description = document.createElement('p');
+          description.textContent = '現在の提案：' +
+            new Date(p.proposed_start_at).toLocaleString('ja-JP', {
+              timeZone: 'Asia/Tokyo'
+            });
+
+          const confirmBtn = document.createElement('button');
+          confirmBtn.textContent = 'お客様の承諾を確認して確定';
+
+          const withdrawBtn = document.createElement('button');
+          withdrawBtn.textContent = '提案を取り下げる';
+          withdrawBtn.className = 'danger';
+          withdrawBtn.style.margin = '8px';
+
+          confirmBtn.addEventListener('click', () =>
+            runAction(confirmBtn, async () => {
+              if (!confirm(
+                'お客様から承諾を得ましたか？ この日時で予約を確定します。'
+              )) return;
+
+              await api('rpc/salon_admin_confirm_proposal', {
+                method: 'POST',
+                body: { p_proposal_id: p.id }
+              });
+
+              await loadBookings();
+              showMessage('提案した日時で確定しました。お客様へ連絡してください。', 'success');
+            })
+          );
+
+          withdrawBtn.addEventListener('click', () =>
+            runAction(withdrawBtn, async () => {
+              if (!confirm('提案を取り下げますか？')) return;
+
+              await api('rpc/salon_admin_withdraw_proposal', {
+                method: 'POST',
+                body: { p_proposal_id: p.id }
+              });
+
+              await loadProposalActions();
+              showMessage('提案を取り下げました。', 'success');
+            })
+          );
+
+          proposalActions.append(description, confirmBtn, withdrawBtn);
+        }
+
+        panel.addEventListener('toggle', () => {
+          if (panel.open) {
+            loadProposalActions().catch(e => {
+              proposalActions.textContent =
+                '提案を読み込めません：' + e.message;
+            });
+          }
+        });
         card.append(panel);
       }
      /* 
