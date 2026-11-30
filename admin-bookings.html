@@ -32,6 +32,15 @@
 <p class="muted">番号は運営者専用。氏名・フリガナ・電話番号で検索できます。既存の顧客番号を引き継げます。新規のお客様は来店完了後、登録済みの最大番号より後の番号を自動発行します。</p>
 <a href="./customers.html" style="display:block;padding:12px;background:#eee5df;border-radius:10px;text-decoration:none;text-align:center;font-weight:600;color:var(--ink)">お客様管理ページを開く</a></section>
 <section class="panel"><div class="toprow"><div><strong>ログイン中</strong><div id="user-label" class="muted"></div></div><button class="secondary" id="logout-btn">ログアウト</button></div></section>
+<section class="panel" id="password-settings"><details id="password-change-details"><summary style="cursor:pointer;font-weight:600">パスワードを変更する</summary>
+<p class="muted">管理者アカウントのパスワードを変更します。新しいパスワードは16文字以上、72バイト以内にしてください。変更後は再ログインが必要です。</p>
+<form id="password-change-form" autocomplete="on">
+<label for="password-change-current">現在のパスワード</label><input id="password-change-current" type="password" autocomplete="current-password" required>
+<label for="password-change-new">新しいパスワード</label><input id="password-change-new" type="password" autocomplete="new-password" minlength="16" required>
+<label for="password-change-confirm">新しいパスワード（確認）</label><input id="password-change-confirm" type="password" autocomplete="new-password" minlength="16" required>
+<button id="password-change-btn" type="submit" style="width:100%;margin-top:16px">変更する</button>
+<div id="password-change-status" class="status hidden" role="status" aria-live="polite"></div>
+</form></details></section>
 <section class="panel">
 <h2>営業日を設定</h2>
 <label for="day">編集する日付</label><input type="date" id="day" required>
@@ -271,6 +280,46 @@ $('login-form').addEventListener('submit', async event => {
     showMessage('管理者としてログインしました。', 'success');
   });
 });
+
+// Password changes are performed directly against Supabase Auth using a fresh authenticated session.
+function clearPasswordFields(){
+ for(const id of ['password-change-current','password-change-new','password-change-confirm'])$(id).value='';
+}
+$('password-change-details').addEventListener('toggle',()=>{if(!$('password-change-details').open)clearPasswordFields();});
+$('password-change-form').addEventListener('submit',async event=>{
+ event.preventDefault();
+ const button=$('password-change-btn'), status=$('password-change-status');
+ if(button.disabled)return;
+ const show=(message,type='error')=>{status.textContent=message;status.className='status '+type;};
+ const current=$('password-change-current').value,next=$('password-change-new').value,confirmation=$('password-change-confirm').value;
+ if(!current||Array.from(next).length<16||new TextEncoder().encode(next).length>72){show('新しいパスワードは16文字以上・72バイト以内にしてください。');return;}
+ if(next!==confirmation){show('新しいパスワードと確認欄が一致していません。');return;}
+ if(next===current){show('現在とは異なるパスワードにしてください。');return;}
+ if(!confirm('パスワードを変更しますか？変更後は再ログインが必要です。'))return;
+ button.disabled=true;show('変更中…','');let fresh=null,updated=false,attempted=false;
+ try {
+   if(!session?.email||!(await isAdmin()))throw new Error('admin_required');
+   fresh=await authCall('token?grant_type=password',{email:session.email,password:current});
+   if(!fresh?.access_token)throw new Error('authentication_failed');
+   const check=await fetch(SUPABASE_URL+'/rest/v1/rpc/salon_is_admin',{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+fresh.access_token,'Content-Type':'application/json'},body:'{}'});
+   if(!check.ok||await check.json()!==true)throw new Error('admin_required');
+   attempted=true;
+   const res=await fetch(SUPABASE_URL+'/auth/v1/user',{method:'PUT',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+fresh.access_token,'Content-Type':'application/json'},body:JSON.stringify({password:next,current_password:current})});
+   if(!res.ok){attempted=false;show('変更できませんでした。パスワードの条件や認証設定を確認してください。');return;}
+   updated=true;
+   let revoked=true;
+   try{await authCall('logout?scope=global',null,fresh.access_token);}catch{revoked=false;}
+   clearSession();clearPasswordFields();$('password-change-details').open=false;showLogin();
+   showMessage(revoked?'パスワードを変更しました。新しいパスワードでログインしてください。':'パスワードを変更しました。新しいパスワードでログインしてください。他の端末のログアウトも確認してください。','success');
+   $('message').scrollIntoView({block:'center'});
+ }catch{
+   show(attempted?'変更結果を確認できませんでした。新しいパスワードでログインできるか確認してください。':'認証できませんでした。現在のパスワードやログイン状態を確認してください。');
+ }finally{
+   if(fresh?.access_token&&!updated){try{await authCall('logout?scope=local',null,fresh.access_token);}catch{}}
+   clearPasswordFields();button.disabled=false;
+ }
+});
+
 $('logout-btn').addEventListener('click', async () => {
   try { if(session) await authCall('logout', null, session.access_token); } catch(e) { console.warn(e); }
   clearSession();showLogin();showMessage('ログアウトしました。');
