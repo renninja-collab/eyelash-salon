@@ -449,7 +449,7 @@ async function loadBookings() {
   list.replaceChildren();list.textContent='読み込み中...';
   try {
     const rows=await api(
-      'salon_bookings?select=id,booking_number,booking_source,customer_id,customer_name,customer_name_kana,attendance_status,visit_type,phone,contact_method,email,instagram_id,menu_name,price_yen,off_choice,start_at,end_at,status,customer_notes,admin_notes,created_at&order=created_at.desc&limit=100'
+      'salon_bookings?select=id,booking_number,booking_source,customer_id,customer_name,customer_name_kana,attendance_status,visit_type,acquisition_source,acquisition_other,phone,contact_method,email,instagram_id,menu_name,price_yen,off_choice,start_at,end_at,status,customer_notes,admin_notes,created_at&order=created_at.desc&limit=100'
     );
     const showing=$('booking-filter').value==='pending'
       ? rows.filter(x=>x.status==='pending') : rows;
@@ -467,6 +467,7 @@ async function loadBookings() {
       bookingField(card,'お名前',b.customer_name);
       if (b.customer_name_kana) bookingField(card,'フリガナ',b.customer_name_kana);
       bookingField(card,'初回・再来',({first:'初回',repeat:'再来'})[b.visit_type] || '未登録（変更前の予約）');
+      if(b.visit_type==='first') bookingField(card,'当サロンを知ったきっかけ',b.acquisition_source==='その他'?'その他：'+(b.acquisition_other||''):b.acquisition_source||'未登録');
       bookingField(card,'電話',b.phone);
       bookingField(card,'連絡方法',b.contact_method==='instagram' ? 'Instagram DM' : 'メール');
       if (b.instagram_id) bookingField(card,'Instagram ID','@' + b.instagram_id);
