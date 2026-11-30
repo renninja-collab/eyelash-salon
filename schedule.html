@@ -142,7 +142,7 @@ async function loadDay(){
   }
   if(x.next_note?.trim()){
    const memo=text('div','【前回の施術メモ・今回確認すること】\n'+x.next_note
-    +'\n記入：'+stampText(x.next_note_written_at)+' ／ 施術：'+stampText(x.next_note_visit_at));
+    +'\n記入：'+stampText(x.next_note_written_at)+' ／ 施術：'+(x.next_note_visit_at?stampText(x.next_note_visit_at):'移行前の記録'));
    memo.className='memo followup';box.insertBefore(memo,heading.nextSibling);
   }
   if(!x.customer_id)box.append(text('p','引継ぎメモを表示するには、予約管理画面で既存顧客に紐付けてください。'));
