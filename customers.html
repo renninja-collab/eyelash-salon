@@ -31,25 +31,28 @@ a{color:var(--accent)}.metric{font-size:20px;font-weight:700}
 <div id="private-area" class="hidden">
 <section class="panel">
 <div class="row"><strong>管理者専用・顧客番号は非公開</strong><button class="secondary" type="button" id="logout-btn">ログアウト</button></div>
-<p class="muted">既存の顧客番号1〜46番を引き継げます。新規番号は来店完了後、施術日時順に47番から自動採番します。お客様には番号を通知しません。</p>
+<p class="muted">既存の顧客番号を引き継げます。新規番号は来店完了後、既存の番号と重複しないよう施術日時順に自動採番します。お客様には番号を通知しません。</p>
 </section>
 <section class="panel"><h2>お客様を探す</h2>
 <input id="customer-search" placeholder="名前・フリガナ・電話番号・番号で検索" aria-label="顧客検索">
 <div class="row" style="margin-top:10px"><button id="reload-btn" class="secondary" type="button">一覧を更新</button><span id="count" class="muted">読み込み中...</span></div>
 <div id="customer-list" class="list" aria-live="polite"></div>
 </section>
-<section class="panel"><h2>顧客を追加</h2>
-<p class="muted">過去のお客様は既存番号（1〜46）を入力。新しいお客様は、実際に来店した日時を入力し番号を空欄で登録します。来店順の自動採番が行われるまで「採番待ち」と表示されます。</p>
-<label for="new-number">既存番号（過去のお客様のみ・任意）</label><input id="new-number" type="number" inputmode="numeric" min="1" max="46" placeholder="例：23（新規は空欄）">
+<section class="panel"><h2>お客様を登録</h2>
+<p class="muted">予約システム利用前のお客様を、これまでの顧客番号のまま登録できます。今後の新規のお客様は通常、予約管理から来店完了にすると自動登録されます。</p>
+<label for="new-mode">登録方法</label><select id="new-mode"><option value="import">既存のお客様を登録</option><option value="walkin">新規のお客様を直接登録（予備）</option></select>
+<div id="import-number"><label for="new-number">既存の顧客番号（必須）</label><input id="new-number" type="number" inputmode="numeric" min="1" step="1" required placeholder="例：47"></div>
+<p id="walkin-help" class="muted hidden">予約を登録せずに施術が終わった場合のみ使用します。顧客番号は来店順に自動採番されます。</p>
 <label for="new-name">お名前（フルネーム・必須）</label><input id="new-name" maxlength="80" placeholder="例：山田 花子">
 <label for="new-kana">フリガナ（わかれば入力）</label><input id="new-kana" maxlength="100" placeholder="例：ヤマダ ハナコ">
 <label for="new-phone">電話番号（任意）</label><input id="new-phone" type="tel" maxlength="20">
 <label for="new-email">メールアドレス（任意）</label><input id="new-email" type="email" maxlength="254">
 <label for="new-instagram">Instagram ID（任意）</label><input id="new-instagram" maxlength="30">
-<label for="new-past-count">過去の来店回数（把握できている分）</label><input id="new-past-count" type="number" min="0" max="10000" value="0">
-<label for="new-past-last">過去の最終来店日（既存番号の移行時のみ）</label><input id="new-past-last" type="date">
-<label for="new-visit-day">新しいお客様の初回来店日（必須）</label><input id="new-visit-day" type="date">
-<label for="new-visit-time">施術開始時刻（必須・採番順に使用）</label><input id="new-visit-time" type="time" step="1800" value="12:00">
+<div id="import-history"><label for="new-past-count">過去の来店回数（把握できている分）</label><input id="new-past-count" type="number" min="0" max="10000" value="0">
+<label for="new-past-first">過去の初回来店日（任意）</label><input id="new-past-first" type="date">
+<label for="new-past-last">過去の最終来店日（任意）</label><input id="new-past-last" type="date"></div>
+<div id="walkin-dates" class="hidden"><label for="new-visit-day">新しいお客様の初回来店日（必須）</label><input id="new-visit-day" type="date">
+<label for="new-visit-time">施術開始時刻（必須・採番順に使用）</label><input id="new-visit-time" type="time" step="1800" value="12:00"></div>
 <label for="new-main-note">メインメモ（任意・いつでも有効）</label><textarea id="new-main-note" maxlength="2000" placeholder="お客様情報、好み、いつも確認したいことなど"></textarea>
 <label for="new-visit-note">施術メモ（任意・最後の1回分）</label><textarea id="new-visit-note" maxlength="2000" placeholder="既存のお客様は最後の施術、新規のお客様は今回の施術。次回の予約に強調表示します。"></textarea>
 <p class="muted">既存番号のお客様の施術メモは、来店回数を増やさずに引き継ぎます。日付が不明でも登録できます。</p>
@@ -158,7 +161,7 @@ async function openCustomer(id){
  const pairs={'edit-name':c.name,'edit-kana':c.name_kana,'edit-phone':c.phone,'edit-email':c.email,
  'edit-instagram':c.instagram_username,'edit-past-count':c.historical_visit_count,
  'edit-past-first':c.historical_first_visit,'edit-past-last':c.historical_last_visit,'edit-note':c.treatment_notes,'edit-historical-note':c.historical_last_treatment_note};
- el('historical-note-area').classList.toggle('hidden',!(c.customer_number>=1&&c.customer_number<=46));
+ el('historical-note-area').classList.toggle('hidden',!c.imported_customer);
  for(const [key,value] of Object.entries(pairs))el(key).value=value??'';
  el('visits-list').textContent='読み込み中...';
  el('linked-bookings').textContent='読み込み中...';
@@ -169,7 +172,7 @@ async function openCustomer(id){
  visits=v||[];
  const total=num(c.historical_visit_count)+visits.length;
  const dates=[c.historical_last_visit,...visits.map(x=>x.visited_on)].filter(Boolean).sort();
- const older=c.customer_number<=46&&num(c.historical_visit_count)===0;
+ const older=c.imported_customer&&num(c.historical_visit_count)===0;
  el('detail-counts').textContent='管理上の来店記録：'+total+'回'
   +(older?'（既存のお客様の過去回数は未入力）':'')
   +'\n前回来店日：'+(dates.length?jpDate(dates.at(-1)):'未登録')
@@ -200,19 +203,32 @@ async function editVisit(v){
  prefer:'return=representation'});
  await openCustomer(active.id);setMessage('施術メモを保存しました。次回のカレンダーに反映されます。');
 }
+function updateRegistrationMode(){
+ const importing=el('new-mode').value==='import';
+ for(const id of ['import-number','import-history'])el(id).classList.toggle('hidden',!importing);
+ for(const id of ['walkin-dates','walkin-help'])el(id).classList.toggle('hidden',importing);
+ el('new-number').required=importing;
+ el('new-visit-day').required=!importing;el('new-visit-time').required=!importing;
+}
+function clearRegistration(){
+ for(const id of ['new-number','new-name','new-kana','new-phone','new-email','new-instagram','new-past-first','new-past-last','new-visit-day','new-main-note','new-visit-note'])el(id).value='';
+ el('new-past-count').value='0';el('new-visit-time').value='12:00';
+}
 async function createCustomer(){
- const name=el('new-name').value.trim(),number=el('new-number').value.trim();
+ const importing=el('new-mode').value==='import';
+ const name=el('new-name').value.trim(),number=importing?el('new-number').value.trim():'';
  const mainNote=el('new-main-note').value.trim(),visitNote=el('new-visit-note').value.trim();
  if(mainNote.length>2000||visitNote.length>2000)throw new Error('メモはそれぞれ2000文字以内で入力してください。');
  if(!name)throw new Error('お名前を入力してください。');
- if(number&&(!/^\d+$/.test(number)||Number(number)<1||Number(number)>46))
-  throw new Error('既存番号は1〜46のみ指定できます。');
+ if(importing&&(!/^\d+$/.test(number)||!Number.isSafeInteger(Number(number))||Number(number)<1||Number(number)>2147483647))
+  throw new Error('既存の顧客番号を正の整数で入力してください。');
+ if(importing&&customers.some(c=>Number(c.customer_number)===Number(number)))throw new Error('この顧客番号はすでに登録されています。');
  const same=customers.filter(c=>digits(el('new-phone').value).length>=10&&digits(c.phone)===digits(el('new-phone').value)||
   c.name===name&&name.length>1);
  if(same.length&&!confirm('同名・同じ電話番号のお客様がいます。重複登録にならないか確認しましたか？'))return;
- if(!number) {
+ if(!importing) {
   const day=el('new-visit-day').value,kana=el('new-kana').value.trim();
-  if(!day)throw new Error('新しいお客様は、初回来店日を入力してください。');
+  if(!day||!el('new-visit-time').value)throw new Error('新しいお客様は、初回来店日と施術開始時刻を入力してください。');
   if(!/^[ァ-ヶー・　 ]{2,100}$/.test(kana))throw new Error('フリガナは全角カタカナで入力してください。');
   if(!confirm('実際に来店した新規のお客様として登録しますか？\n顧客番号は施術日時順に後から自動採番されます。'))return;
   const result=await api('rpc/salon_admin_register_walk_in_v3',{method:'POST',body:{
@@ -221,19 +237,24 @@ async function createCustomer(){
    p_time:el('new-visit-time').value,p_notes:el('new-visit-note').value.trim(),
    p_next_visit_note:visitNote,p_main_note:mainNote
   }});
-  el('new-main-note').value='';el('new-visit-note').value='';
+  clearRegistration();
   await refresh();await openCustomer(result.customer_id);
   setMessage('実来店と施術メモを保存しました。顧客番号は採番待ちです。');
   return;
  }
+ const first=el('new-past-first').value,last=el('new-past-last').value;
+ const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+ if(first>today||last>today||(first&&last&&first>last))throw new Error('過去の来店日を確認してください。');
+ const count=Number(el('new-past-count').value||0);
+ if(!Number.isInteger(count)||count<0||count>10000)throw new Error('来店回数を確認してください。');
  const body={name,name_kana:el('new-kana').value.trim()||null,phone:el('new-phone').value.trim()||null,
  email:el('new-email').value.trim()||null,instagram_username:el('new-instagram').value.trim()||null,
- historical_visit_count:num(el('new-past-count').value),historical_last_visit:el('new-past-last').value||null,
+ historical_visit_count:count,historical_first_visit:first||null,historical_last_visit:last||null,imported_customer:true,
  customer_number:Number(number),treatment_notes:mainNote||null,
   historical_last_treatment_note:visitNote||null,historical_last_treatment_note_written_at:visitNote?new Date().toISOString():null};
  const results=await api('salon_customers',{method:'POST',body,prefer:'return=representation'});
  if(!results?.[0])throw new Error('顧客の登録を確認できません。');
- el('new-main-note').value='';el('new-visit-note').value='';
+ clearRegistration();
  await refresh();await openCustomer(results[0].id);setMessage('既存顧客 No.'+results[0].customer_number+' を登録しました。');
 }
 async function updateCustomer(){
@@ -246,7 +267,7 @@ async function updateCustomer(){
  historical_first_visit:el('edit-past-first').value||null,historical_last_visit:el('edit-past-last').value||null,
  treatment_notes:el('edit-note').value.trim()||null,updated_at:new Date().toISOString()};
  if(payload.treatment_notes&&payload.treatment_notes.length>2000)throw new Error('メモは2000文字までです。');
- if(active.customer_number>=1&&active.customer_number<=46){
+ if(active.imported_customer){
   const historicalNote=el('edit-historical-note').value.trim();
   if(historicalNote.length>2000)throw new Error('施術メモは2000文字以内です。');
   if(historicalNote!==(active.historical_last_treatment_note||'')){
@@ -294,6 +315,7 @@ el('login-form').addEventListener('submit',e=>{e.preventDefault();run(el('login-
 el('logout-btn').addEventListener('click',()=>{session=null;sessionStorage.removeItem(STORAGE);customers=[];active=null;showLogin();});
 el('customer-search').addEventListener('input',renderList);
 el('reload-btn').addEventListener('click',()=>run(el('reload-btn'),refresh));
+el('new-mode').addEventListener('change',updateRegistrationMode);updateRegistrationMode();
 el('new-save').addEventListener('click',()=>run(el('new-save'),createCustomer));
 el('edit-save').addEventListener('click',()=>run(el('edit-save'),updateCustomer));
 el('main-memo-save').addEventListener('click',()=>run(el('main-memo-save'),async()=>{
