@@ -81,7 +81,7 @@
 </section>
 <section class="panel" id="booking-panel">
 <h2>予約申請の確認</h2>
-<p class="muted">このサイトからの予約は「仮受付」で入り、承認すると確定します。メール送信の設定が有効であれば、お客様へ確定メールを自動送信します。無効の場合や他サイト・口頭予約の場合、連絡は手動で行ってください。日時変更は個別連絡です。</p>
+<p class="muted">このサイトからの予約は「仮受付」で入り、承認すると確定します。メール送信の設定が有効であれば、お客様へ確定メールを自動送信します。無効の場合は手動で連絡してください。口頭・DM・電話の予約は新規／リピーターの区分に応じて送信され、他社サイト予約と日時変更は個別連絡です。</p>
 <div class="row" style="margin:12px 0"><div><label for="booking-filter">表示</label><select id="booking-filter"><option value="pending">仮受付のみ</option><option value="all">すべて（最新100件）</option></select></div><div style="align-self:end"><button class="secondary" id="reload-bookings" style="width:100%">予約一覧を更新</button></div></div>
 <div class="status" style="margin:12px 0"><strong>予約申請のテスト受付：</strong><span id="booking-switch-state">確認中...</span><p class="muted">テスト用として一時的にONにできます。URLを知っている人は誰でも予約申請できるため、テスト終了後は必ずOFFにしてください。ご連絡先は fuka.eyelash.nagoya@gmail.com に設定済みです。</p><button id="booking-toggle" class="secondary" type="button">受付状態を変更</button></div>
 <div id="booking-list" class="muted" aria-live="polite">予約一覧を読み込みます。</div>
@@ -121,8 +121,8 @@
 </section>
 <section class="panel" id="mail-settings-panel">
 <h2>予約確定メール・前日メールの設定</h2>
-<p class="muted">このサイトから予約した方のみ、承認時の確定メール1通と、前日の確認メール1通を送ります。口頭・他サイトからの手入力予約には送りません。</p>
-<p class="muted">送信元の認証と実際のテスト受信が終わるまで、下の「自動メールを有効にする」はOFFのままにしてください。</p>
+<p class="muted">予約フォームからの予約と、口頭・DM・電話の新規予約には確定メールと前日メールを送ります。口頭・DM・電話のリピーターには前日メールのみ、他社サイト予約には自動送信しません。</p>
+<p class="muted">送信元：Fuka Eyelash の専用Gmail。送信テストの受信と内容の確認後、本番運用を始めるときに自動メールを有効にしてください。ONにする前の確定済み予約には遡って送信されません。</p>
 <label for="mail-confirm-subject">確定メールの件名</label><input id="mail-confirm-subject" maxlength="160">
 <label for="mail-confirm-body">確定メールの本文</label>
 <textarea id="mail-confirm-body" maxlength="3000" style="width:100%;min-height:115px;font:inherit;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px"></textarea>
