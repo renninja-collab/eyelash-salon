@@ -18,6 +18,17 @@ button:disabled{opacity:.5}.row{display:flex;gap:10px;align-items:center}.row>*{
 .item button{width:100%;text-align:left;background:none;color:var(--ink);padding:5px}
 .item small{display:block;color:var(--muted)}.list{max-height:490px;overflow:auto}
 a{color:var(--accent)}.metric{font-size:20px;font-weight:700}
+
+.fold{margin:12px 0;border:1px solid var(--line);border-radius:12px;background:var(--paper);overflow:hidden}
+.fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;min-height:44px;font-size:15px;font-weight:600}
+.fold>summary::-webkit-details-marker{display:none}.fold>summary::after{content:'▼';font-size:11px;color:var(--accent);flex:none}.fold[open]>summary::after{content:'▲'}
+.fold[open]>summary{border-bottom:1px solid var(--line)}.fold-body{padding:0 12px 4px;min-width:0}.fold-body>.panel{margin:10px 0;padding:14px;box-shadow:none}
+.admin-nav{text-align:center;display:flex;justify-content:center;flex-wrap:wrap;gap:7px 12px;margin:0 0 16px;font-size:13px}
+.account-footer{margin:22px 0 0;text-align:center}.account-footer .account-controls{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap}
+.account-footer button.secondary,.account-footer .account-link,.account-footer summary{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;font-size:12px;font-weight:600;border-radius:9px;background:#eee5df;color:var(--ink);text-decoration:none;cursor:pointer}
+.account-footer details{margin:8px auto;max-width:100%}.account-footer details[open]{text-align:left}.account-footer details[open]>summary{margin-bottom:8px}
+input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;width:100%;-webkit-appearance:none;appearance:none}
+
 </style></head><body><main>
 <header><div class="muted">PRIVATE EYELASH SALON</div><h1>お客様管理</h1>
 <a href="./admin-bookings.html">予約管理</a>　·　<a href="./schedule.html">今日の予約カレンダー</a></header>
@@ -29,10 +40,7 @@ a{color:var(--accent)}.metric{font-size:20px;font-weight:700}
 <p class="muted">予約管理と同じ管理者アカウントを使用します。顧客情報は認証後のみ取得します。</p>
 </section>
 <div id="private-area" class="hidden">
-<section class="panel">
-<div class="row"><strong>管理者専用・顧客番号は非公開</strong><button class="secondary" type="button" id="logout-btn">ログアウト</button></div>
-<p class="muted">既存の顧客番号を引き継げます。新規番号は来店完了後、既存の番号と重複しないよう施術日時順に自動採番します。お客様には番号を通知しません。</p>
-</section>
+
 <section class="panel"><h2>お客様を探す</h2>
 <input id="customer-search" placeholder="名前・フリガナ・電話番号・番号で検索" aria-label="顧客検索">
 <div class="row" style="margin-top:10px"><button id="reload-btn" class="secondary" type="button">一覧を更新</button><span id="count" class="muted">読み込み中...</span></div>
@@ -61,7 +69,7 @@ a{color:var(--accent)}.metric{font-size:20px;font-weight:700}
 <button id="visit-save" type="button">来店履歴を追加</button></div>
 <h2 style="margin-top:25px">紐付いた予約</h2><div id="linked-bookings" class="muted">読み込み中...</div>
 </section>
-<section class="panel"><h2>お客様を登録</h2>
+<details class="fold" id="customer-register-fold"><summary>お客様カルテ新規登録</summary><div class="fold-body"><section class="panel">
 <p class="muted">予約システム利用前のお客様を、これまでの顧客番号のまま登録できます。今後の新規のお客様は通常、予約管理から来店完了にすると自動登録されます。</p>
 <label for="new-mode">登録方法</label><select id="new-mode"><option value="import">既存のお客様を登録</option><option value="walkin">新規のお客様を直接登録（予備）</option></select>
 <div id="import-number"><label for="new-number">既存の顧客番号（必須）</label><input id="new-number" type="number" inputmode="numeric" min="1" step="1" required placeholder="例：47"></div>
@@ -79,8 +87,8 @@ a{color:var(--accent)}.metric{font-size:20px;font-weight:700}
 <label for="new-main-note">メインメモ（任意・いつでも有効）</label><textarea id="new-main-note" maxlength="2000" placeholder="お客様情報、好み、いつも確認したいことなど"></textarea>
 <label for="new-visit-note">施術メモ（任意・最後の1回分）</label><textarea id="new-visit-note" maxlength="2000" placeholder="既存のお客様は最後の施術、新規のお客様は今回の施術。次回の予約に強調表示します。"></textarea>
 <p class="muted">既存番号のお客様の施術メモは、来店回数を増やさずに引き継ぎます。日付が不明でも登録できます。</p>
-<button type="button" id="new-save" style="width:100%;margin-top:14px">顧客を登録する</button>
-</section>
+<button type="button" id="new-save" style="width:100%;margin-top:14px">カルテを登録する</button>
+</section></div></details>
 
 <section class="panel"><h2>来店分析・初回／再来別の売上</h2>
 <p class="muted">来店件数は「来店完了」または顧客台帳に登録された来店履歴から集計。売上の初回／再来区分は予約フォームで申告された区分を使います。</p>
@@ -88,6 +96,7 @@ a{color:var(--accent)}.metric{font-size:20px;font-weight:700}
 <div id="report-result" class="status">読み込み中...</div>
 <p class="muted">「再来割合」は来店件数に占める再来の割合。初回来店者が何人再予約したかという意味の「リピート率」とは異なります。</p>
 </section>
+<div class="account-footer"><p class="muted">管理者専用・顧客番号は非公開</p><div class="account-controls"><a class="account-link" href="./admin-bookings.html#password-settings">パスワード変更</a><button class="secondary" type="button" id="logout-btn">ログアウト</button></div></div>
 </div>
 <div id="message" class="status hidden" role="status" aria-live="polite"></div>
 </main><script>
