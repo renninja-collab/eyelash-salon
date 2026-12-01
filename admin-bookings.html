@@ -9,6 +9,17 @@
 :root{--bg:#faf7f2;--paper:#fffdfa;--ink:#493b33;--muted:#8d7d72;--line:#e9e0d7;--accent:#9b7b68;--danger:#a94d48}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",sans-serif;line-height:1.6}main{max-width:540px;margin:auto;padding:28px 16px 64px}h1{font:normal 30px Georgia,serif;text-align:center;letter-spacing:.06em;margin:0}.eyebrow{text-align:center;color:var(--accent);font:12px Georgia,serif;letter-spacing:.22em}.subtitle{text-align:center;color:var(--muted);font-size:12px;margin-bottom:24px}.panel{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:20px;margin:16px 0;box-shadow:0 5px 24px #493b3308}h2{font-size:17px;margin:0 0 14px}label{display:block;font-size:13px;font-weight:600;margin:12px 0 5px}input,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font-size:16px;min-height:46px}input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--accent)}button{border:0;border-radius:11px;background:var(--accent);color:white;padding:13px 16px;font-size:14px;font-weight:600;cursor:pointer;min-height:44px}button.secondary{background:#eee5df;color:var(--ink)}button.danger{background:#fff1ef;color:var(--danger);border:1px solid #edcfca}button:disabled{opacity:.55;cursor:not-allowed}.row{display:flex;align-items:center;gap:10px}.row>*{flex:1;min-width:0}.toprow{display:flex;justify-content:space-between;align-items:center;gap:12px}.toprow button{flex:none}.muted{font-size:12px;color:var(--muted)}.status{font-size:13px;border-radius:10px;padding:12px;background:#f2ede7;color:var(--ink);margin:12px 0;white-space:pre-wrap}.status.error{background:#fff0ed;color:#9c3833}.status.success{background:#edf5ec;color:#2e683e}.hidden{display:none!important}.dayline{display:flex;align-items:center;gap:10px;margin:12px 0}.dayline label{margin:0;font-weight:500}.item{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:11px;padding:10px;margin:9px 0;background:#fff}.item .info{min-width:0;flex:1;font-size:14px}.item .info small{color:var(--muted);display:block}.item button{flex:none;padding:8px 10px;font-size:12px}.pill{font-size:12px;border-radius:999px;background:#eee5df;color:var(--ink);padding:4px 9px}a{color:var(--accent)}.footer{text-align:center;font-size:12px;color:var(--muted);margin-top:20px}
 .weekdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:10px 0 15px}.weekdays label{margin:0;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:13px;border:1px solid var(--line);border-radius:10px;padding:8px 2px;background:#fff;min-height:65px;cursor:pointer}.weekdays input{margin:0 0 4px;width:19px;height:19px;min-height:0;accent-color:var(--accent)}@media(max-width:370px){.weekdays{gap:2px}.weekdays label{padding:6px 0}}
+
+.fold{margin:12px 0;border:1px solid var(--line);border-radius:12px;background:var(--paper);overflow:hidden}
+.fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;min-height:44px;font-size:15px;font-weight:600}
+.fold>summary::-webkit-details-marker{display:none}.fold>summary::after{content:'▼';font-size:11px;color:var(--accent);flex:none}.fold[open]>summary::after{content:'▲'}
+.fold[open]>summary{border-bottom:1px solid var(--line)}.fold-body{padding:0 12px 4px;min-width:0}.fold-body>.panel{margin:10px 0;padding:14px;box-shadow:none}
+.admin-nav{text-align:center;display:flex;justify-content:center;flex-wrap:wrap;gap:7px 12px;margin:0 0 16px;font-size:13px}
+.account-footer{margin:22px 0 0;text-align:center}.account-footer .account-controls{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap}
+.account-footer button.secondary,.account-footer .account-link,.account-footer summary{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;font-size:12px;font-weight:600;border-radius:9px;background:#eee5df;color:var(--ink);text-decoration:none;cursor:pointer}
+.account-footer details{margin:8px auto;max-width:100%}.account-footer details[open]{text-align:left}.account-footer details[open]>summary{margin-bottom:8px}
+input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;width:100%;-webkit-appearance:none;appearance:none}
+
 </style>
 </head>
 <body><main>
@@ -24,24 +35,9 @@
 <p class="muted">SupabaseのAuthenticationで作った管理者アカウントを使用します。</p>
 </section>
 <div id="admin-area" class="hidden">
-<section class="panel"><h2>今日の予約・引継ぎメモ</h2>
-<p class="muted">当日の予約一覧と、お客様ごとのメインメモ・前回の「施術メモ」をまとめて確認できます。口頭・他サイトからの手入力予約もこちらから。</p>
-<a href="./schedule.html" style="display:block;text-align:center;background:#eee5df;color:var(--ink);padding:13px;border-radius:10px;font-weight:600">予約カレンダー・手入力予約を開く</a>
-</section>
-<section class="panel"><h2>顧客台帳・来店履歴</h2>
-<p class="muted">番号は運営者専用。氏名・フリガナ・電話番号で検索できます。既存の顧客番号を引き継げます。新規のお客様は来店完了後、登録済みの最大番号より後の番号を自動発行します。</p>
-<a href="./customers.html" style="display:block;padding:12px;background:#eee5df;border-radius:10px;text-decoration:none;text-align:center;font-weight:600;color:var(--ink)">お客様管理ページを開く</a></section>
-<section class="panel"><div class="toprow"><div><strong>ログイン中</strong><div id="user-label" class="muted"></div></div><button class="secondary" id="logout-btn">ログアウト</button></div></section>
-<section class="panel" id="password-settings"><details id="password-change-details"><summary style="cursor:pointer;font-weight:600">パスワードを変更する</summary>
-<p class="muted">管理者アカウントのパスワードを変更します。新しいパスワードは16文字以上、72バイト以内にしてください。変更後は再ログインが必要です。</p>
-<form id="password-change-form" autocomplete="on">
-<label for="password-change-current">現在のパスワード</label><input id="password-change-current" type="password" autocomplete="current-password" required>
-<label for="password-change-new">新しいパスワード</label><input id="password-change-new" type="password" autocomplete="new-password" minlength="16" required>
-<label for="password-change-confirm">新しいパスワード（確認）</label><input id="password-change-confirm" type="password" autocomplete="new-password" minlength="16" required>
-<button id="password-change-btn" type="submit" style="width:100%;margin-top:16px">変更する</button>
-<div id="password-change-status" class="status hidden" role="status" aria-live="polite"></div>
-</form></details></section>
-<section class="panel">
+<nav class="admin-nav" aria-label="管理ページ"><a href="./schedule.html">今日の予約カレンダー</a><span aria-hidden="true">·</span><a href="./customers.html">お客様管理</a></nav>
+
+<details class="fold" id="hours-fold"><summary>営業日設定</summary><div class="fold-body"><section class="panel">
 <h2>営業日を設定</h2>
 <label for="day">編集する日付</label><input type="date" id="day" required>
 <div class="dayline"><input id="is-open" type="checkbox" checked><label for="is-open">営業日として公開する</label></div>
@@ -87,7 +83,7 @@
 <button id="add-block" style="width:100%;margin-top:16px">予約不可時間を追加</button>
 <h2 style="margin-top:24px">この日の予約不可時間</h2>
 <div id="blocks-list" class="muted">読み込み中...</div>
-</section>
+</section></div></details>
 <section class="panel" id="booking-panel">
 <h2>予約申請の確認</h2>
 <p class="muted">このサイトからの予約は「仮受付」で入り、承認すると確定します。メール送信の設定が有効であれば、お客様へ確定メールを自動送信します。無効の場合は手動で連絡してください。口頭・DM・電話の予約は新規／リピーターの区分に応じて送信され、他社サイト予約と日時変更は個別連絡です。</p>
@@ -112,7 +108,7 @@
 <div class="row"><button id="extra-menu-save" type="button">メニューを保存</button><button id="extra-menu-refresh" class="secondary" type="button">一覧を更新</button></div>
 <p id="extra-menu-status" class="muted" aria-live="polite">メニューを確認中...</p>
 </section>
-<section class="panel" id="admin-policy-panel">
+<details class="fold" id="policy-fold"><summary>キャンセル規定</summary><div class="fold-body"><section class="panel" id="admin-policy-panel">
 <h2>予約前の注意事項・キャンセル規定（4項目）</h2>
 <p class="muted">お客様の予約フォームには下記4項目を上から順に表示し、各項目ごとに同意チェックを必須にします。本文は個別に編集できます。</p>
 <div class="status" style="margin:10px 0">ご予約に関する注意事項には fuka.eyelash.nagoya@gmail.com を連絡先として登録しています。4項目の本文は下から編集できます。</div>
@@ -127,8 +123,8 @@
 <div class="dayline"><input id="policy-publish" type="checkbox"><label for="policy-publish">4つの注意事項を予約フォームに表示する</label></div>
 <div class="row"><button id="policy-save" type="button">4項目の内容を保存</button><button id="policy-reload" class="secondary" type="button">再読み込み</button></div>
 <p class="muted" id="policy-status">読み込み中...</p>
-</section>
-<section class="panel" id="mail-settings-panel">
+</section></div></details>
+<details class="fold" id="mail-fold"><summary>自動送信メール</summary><div class="fold-body"><section class="panel" id="mail-settings-panel">
 <h2>予約確定メール・前日メールの設定</h2>
 <p class="muted">予約フォームからの予約と、口頭・DM・電話の新規予約には確定メールと前日メールを送ります。口頭・DM・電話のリピーターには前日メールのみ、他社サイト予約には自動送信しません。</p>
 <p class="muted">送信元：Fuka Eyelash の専用Gmail。送信テストの受信と内容の確認後、本番運用を始めるときに自動メールを有効にしてください。ONにする前の確定済み予約には遡って送信されません。</p>
@@ -143,7 +139,7 @@
 <div class="dayline"><input id="mail-enabled" type="checkbox"><label for="mail-enabled">自動メールを有効にする（送信元の設定と試験受信後）</label></div>
 <div class="row"><button id="mail-save" type="button">メール設定を保存</button><button id="mail-reload" class="secondary" type="button">配信状況を更新</button></div>
 <div id="mail-status" class="status" aria-live="polite">ログイン後に読み込みます。</div>
-</section>
+</section></div></details>
 
 <section class="panel" id="extra-sales-panel">
 <h2>売上・入金の管理</h2>
@@ -158,6 +154,15 @@
 <p class="muted">テスト予約に入金を記録すると、その金額も集計されます。本番前に不要なテスト記録を削除してください。</p>
 </section>
 <section class="panel"><h2>お客様向けページ</h2><p class="muted">変更後、空き枠ページを再読み込みすると内容を確認できます。管理画面のURLは公開ページに載せる必要はありません。</p><a href="./index.html" target="_blank" rel="noopener noreferrer">公開中の空き枠ページを開く</a><p style="margin:12px 0 0"><a href="./reserve-preview.html" target="_blank" rel="noopener noreferrer">完成イメージ（予約申請プレビュー）を確認する</a></p><p class="muted">プレビューは公開前のテスト画面です。実際のお客様への共有はまだ控えてください。</p></section>
+<div class="account-footer"><div class="muted" id="user-label"></div><div id="password-settings"><details id="password-change-details"><summary style="cursor:pointer;font-weight:600">パスワード変更</summary>
+<p class="muted">管理者アカウントのパスワードを変更します。新しいパスワードは16文字以上、72バイト以内にしてください。変更後は再ログインが必要です。</p>
+<form id="password-change-form" autocomplete="on">
+<label for="password-change-current">現在のパスワード</label><input id="password-change-current" type="password" autocomplete="current-password" required>
+<label for="password-change-new">新しいパスワード</label><input id="password-change-new" type="password" autocomplete="new-password" minlength="16" required>
+<label for="password-change-confirm">新しいパスワード（確認）</label><input id="password-change-confirm" type="password" autocomplete="new-password" minlength="16" required>
+<button id="password-change-btn" type="submit" style="width:100%;margin-top:16px">変更する</button>
+<div id="password-change-status" class="status hidden" role="status" aria-live="polite"></div>
+</form></details></div><div class="account-controls"><button class="secondary" id="logout-btn" type="button">ログアウト</button></div></div>
 </div>
 <div id="message" class="status hidden" role="status" aria-live="polite"></div>
 <div class="footer">管理者だけが変更できるよう、Supabase側のアクセス制限を使用しています。</div>
@@ -242,6 +247,7 @@ async function isAdmin() {
   return result === true;
 }
 function showAdmin() {
+  if(location.hash==='#password-settings'){$('password-change-details').open=true;requestAnimationFrame(()=>$('password-settings').scrollIntoView({block:'center'}));}
   $('login-panel').classList.add('hidden');
   $('admin-area').classList.remove('hidden');
   $('user-label').textContent = session?.email || '管理者';
