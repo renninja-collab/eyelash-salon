@@ -38,28 +38,9 @@ a{color:var(--accent)}.metric{font-size:20px;font-weight:700}
 <div class="row" style="margin-top:10px"><button id="reload-btn" class="secondary" type="button">一覧を更新</button><span id="count" class="muted">読み込み中...</span></div>
 <div id="customer-list" class="list" aria-live="polite"></div>
 </section>
-<section class="panel"><h2>お客様を登録</h2>
-<p class="muted">予約システム利用前のお客様を、これまでの顧客番号のまま登録できます。今後の新規のお客様は通常、予約管理から来店完了にすると自動登録されます。</p>
-<label for="new-mode">登録方法</label><select id="new-mode"><option value="import">既存のお客様を登録</option><option value="walkin">新規のお客様を直接登録（予備）</option></select>
-<div id="import-number"><label for="new-number">既存の顧客番号（必須）</label><input id="new-number" type="number" inputmode="numeric" min="1" step="1" required placeholder="例：47"></div>
-<p id="walkin-help" class="muted hidden">予約を登録せずに施術が終わった場合のみ使用します。顧客番号は来店順に自動採番されます。</p>
-<label for="new-name">お名前（フルネーム・必須）</label><input id="new-name" maxlength="80" placeholder="例：山田 花子">
-<label for="new-kana">フリガナ（わかれば入力）</label><input id="new-kana" maxlength="100" placeholder="例：ヤマダ ハナコ">
-<label for="new-phone">電話番号（任意）</label><input id="new-phone" type="tel" maxlength="20">
-<label for="new-email">メールアドレス（任意）</label><input id="new-email" type="email" maxlength="254">
-<label for="new-instagram">Instagram ID（任意）</label><input id="new-instagram" maxlength="30">
-<div id="import-history"><label for="new-past-count">過去の来店回数（把握できている分）</label><input id="new-past-count" type="number" min="0" max="10000" value="0">
-<label for="new-past-first">過去の初回来店日（任意）</label><input id="new-past-first" type="date">
-<label for="new-past-last">過去の最終来店日（任意）</label><input id="new-past-last" type="date"></div>
-<div id="walkin-dates" class="hidden"><label for="new-visit-day">新しいお客様の初回来店日（必須）</label><input id="new-visit-day" type="date">
-<label for="new-visit-time">施術開始時刻（必須・採番順に使用）</label><input id="new-visit-time" type="time" step="1800" value="12:00"></div>
-<label for="new-main-note">メインメモ（任意・いつでも有効）</label><textarea id="new-main-note" maxlength="2000" placeholder="お客様情報、好み、いつも確認したいことなど"></textarea>
-<label for="new-visit-note">施術メモ（任意・最後の1回分）</label><textarea id="new-visit-note" maxlength="2000" placeholder="既存のお客様は最後の施術、新規のお客様は今回の施術。次回の予約に強調表示します。"></textarea>
-<p class="muted">既存番号のお客様の施術メモは、来店回数を増やさずに引き継ぎます。日付が不明でも登録できます。</p>
-<button type="button" id="new-save" style="width:100%;margin-top:14px">顧客を登録する</button>
-</section>
 <section class="panel hidden" id="customer-detail">
-<h2 id="detail-title">お客様情報</h2>
+<div class="row"><h2 id="detail-title" tabindex="-1" style="margin:0">お客様情報</h2><button id="detail-close" type="button" class="secondary" style="flex:0 0 auto">閉じる</button></div>
+<div id="detail-error" class="status error hidden" role="alert"></div>
 <div id="detail-counts" class="status"></div>
 <div class="row"><div><label for="edit-name">お名前</label><input id="edit-name" maxlength="80"></div><div><label for="edit-kana">フリガナ</label><input id="edit-kana" maxlength="100"></div></div>
 <label for="edit-phone">電話番号</label><input id="edit-phone" type="tel" maxlength="20">
@@ -80,6 +61,27 @@ a{color:var(--accent)}.metric{font-size:20px;font-weight:700}
 <button id="visit-save" type="button">来店履歴を追加</button></div>
 <h2 style="margin-top:25px">紐付いた予約</h2><div id="linked-bookings" class="muted">読み込み中...</div>
 </section>
+<section class="panel"><h2>お客様を登録</h2>
+<p class="muted">予約システム利用前のお客様を、これまでの顧客番号のまま登録できます。今後の新規のお客様は通常、予約管理から来店完了にすると自動登録されます。</p>
+<label for="new-mode">登録方法</label><select id="new-mode"><option value="import">既存のお客様を登録</option><option value="walkin">新規のお客様を直接登録（予備）</option></select>
+<div id="import-number"><label for="new-number">既存の顧客番号（必須）</label><input id="new-number" type="number" inputmode="numeric" min="1" step="1" required placeholder="例：47"></div>
+<p id="walkin-help" class="muted hidden">予約を登録せずに施術が終わった場合のみ使用します。顧客番号は来店順に自動採番されます。</p>
+<label for="new-name">お名前（フルネーム・必須）</label><input id="new-name" maxlength="80" placeholder="例：山田 花子">
+<label for="new-kana">フリガナ（わかれば入力）</label><input id="new-kana" maxlength="100" placeholder="例：ヤマダ ハナコ">
+<label for="new-phone">電話番号（任意）</label><input id="new-phone" type="tel" maxlength="20">
+<label for="new-email">メールアドレス（任意）</label><input id="new-email" type="email" maxlength="254">
+<label for="new-instagram">Instagram ID（任意）</label><input id="new-instagram" maxlength="30">
+<div id="import-history"><label for="new-past-count">過去の来店回数（把握できている分）</label><input id="new-past-count" type="number" min="0" max="10000" value="0">
+<label for="new-past-first">過去の初回来店日（任意）</label><input id="new-past-first" type="date">
+<label for="new-past-last">過去の最終来店日（任意）</label><input id="new-past-last" type="date"></div>
+<div id="walkin-dates" class="hidden"><label for="new-visit-day">新しいお客様の初回来店日（必須）</label><input id="new-visit-day" type="date">
+<label for="new-visit-time">施術開始時刻（必須・採番順に使用）</label><input id="new-visit-time" type="time" step="1800" value="12:00"></div>
+<label for="new-main-note">メインメモ（任意・いつでも有効）</label><textarea id="new-main-note" maxlength="2000" placeholder="お客様情報、好み、いつも確認したいことなど"></textarea>
+<label for="new-visit-note">施術メモ（任意・最後の1回分）</label><textarea id="new-visit-note" maxlength="2000" placeholder="既存のお客様は最後の施術、新規のお客様は今回の施術。次回の予約に強調表示します。"></textarea>
+<p class="muted">既存番号のお客様の施術メモは、来店回数を増やさずに引き継ぎます。日付が不明でも登録できます。</p>
+<button type="button" id="new-save" style="width:100%;margin-top:14px">顧客を登録する</button>
+</section>
+
 <section class="panel"><h2>来店分析・初回／再来別の売上</h2>
 <p class="muted">来店件数は「来店完了」または顧客台帳に登録された来店履歴から集計。売上の初回／再来区分は予約フォームで申告された区分を使います。</p>
 <div class="row"><input id="report-month" type="month" aria-label="集計月"><button id="report-reload" type="button" class="secondary">集計</button></div>
@@ -146,39 +148,56 @@ function renderList(){
  for(const c of matches){
   const item=textNode('div','','item');
   const btn=textNode('button',(c.customer_number?'No.'+c.customer_number:'採番待ち')+'　'+c.name);
-  btn.type='button';btn.addEventListener('click',()=>openCustomer(c.id).catch(e=>setMessage(e.message,true)));
+  btn.type='button';btn.setAttribute('aria-label',(c.customer_number?'No.'+c.customer_number+' ':'')+c.name+' の詳細を開く');btn.addEventListener('click',()=>openCustomer(c.id,true).catch(e=>{el('detail-error').textContent='詳細の読み込みに失敗しました：'+e.message;el('detail-error').classList.remove('hidden');}));
+  btn.append(textNode('small','詳細を開く ›','muted'));
   item.append(btn);
   item.append(textNode('small',(c.name_kana||'フリガナ未登録')+(c.phone?'　'+c.phone:'')));
   list.append(item);
  }
 }
-async function openCustomer(id){
- const c=customers.find(x=>x.id===id);if(!c)return;
+let detailRequest=0;
+function closeCustomer(){
+ detailRequest++;active=null;visits=[];
+ el('customer-detail').classList.add('hidden');
+ el('detail-error').classList.add('hidden');
+ history.replaceState(null,'','./customers.html');
+ el('customer-search').scrollIntoView({block:'center',behavior:'smooth'});
+}
+el('detail-close').addEventListener('click',closeCustomer);
+async function openCustomer(id,scroll=false){
+ const c=customers.find(x=>String(x.id)===String(id));if(!c)throw new Error('お客様が見つかりません。一覧を更新してください。');
+ const request=++detailRequest;
  active=c;
  history.replaceState(null,'','./customers.html?customer='+encodeURIComponent(id));
  el('customer-detail').classList.remove('hidden');
+ el('detail-error').classList.add('hidden');
+ el('detail-counts').textContent='読み込み中...';visits=[];
  el('detail-title').textContent=(c.customer_number?'顧客 No.'+c.customer_number:'顧客番号：採番待ち')+'　'+c.name;
  const pairs={'edit-name':c.name,'edit-kana':c.name_kana,'edit-phone':c.phone,'edit-email':c.email,
  'edit-instagram':c.instagram_username,'edit-past-count':c.historical_visit_count,
  'edit-past-first':c.historical_first_visit,'edit-past-last':c.historical_last_visit,'edit-note':c.treatment_notes,'edit-historical-note':c.historical_last_treatment_note};
  el('historical-note-area').classList.toggle('hidden',!c.imported_customer);
  for(const [key,value] of Object.entries(pairs))el(key).value=value??'';
+ if(scroll)el('customer-detail').scrollIntoView({behavior:'smooth',block:'start'});
  el('visits-list').textContent='読み込み中...';
  el('linked-bookings').textContent='読み込み中...';
- const [v,b]=await Promise.all([
+ const [visitResult,bookingResult]=await Promise.allSettled([
   api('salon_customer_visits?select=id,booking_id,visited_on,visited_at,treatment_notes,next_visit_note,created_at,next_visit_note_updated_at&customer_id=eq.'+id+'&order=visited_on.desc,id.desc&limit=500'),
   api('salon_bookings?select=id,booking_number,start_at,status,attendance_status,menu_name&customer_id=eq.'+id+'&order=start_at.desc&limit=100')
  ]);
+ if(request!==detailRequest)return;
+ const v=visitResult.status==='fulfilled'?visitResult.value:null,b=bookingResult.status==='fulfilled'?bookingResult.value:null;
  visits=v||[];
  const total=num(c.historical_visit_count)+visits.length;
  const dates=[c.historical_last_visit,...visits.map(x=>x.visited_on)].filter(Boolean).sort();
  const older=c.imported_customer&&num(c.historical_visit_count)===0;
- el('detail-counts').textContent='管理上の来店記録：'+total+'回'
+ el('detail-counts').textContent=visitResult.status==='rejected'?'来店回数・日付の取得に失敗しました。登録情報は下の欄で確認できます。':'管理上の来店記録：'+total+'回'
   +(older?'（既存のお客様の過去回数は未入力）':'')
   +'\n前回来店日：'+(dates.length?jpDate(dates.at(-1)):'未登録')
   +'\n初回来店日：'+(c.historical_first_visit?jpDate(c.historical_first_visit):(visits.length?jpDate(visits.map(x=>x.visited_on).sort()[0]):'未登録'));
  const list=el('visits-list');list.replaceChildren();
- if(!visits.length)list.textContent='移行後の来店履歴はまだありません。';
+ if(visitResult.status==='rejected')list.textContent='来店履歴を読み込めませんでした。一覧を更新して再試行してください。';
+ else if(!visits.length)list.textContent='移行後の来店履歴はまだありません。';
  for(const visit of visits){
   const block=textNode('div','','item');
   divText('strong',jpDate(visit.visited_on),block);
@@ -190,8 +209,9 @@ async function openCustomer(id){
   block.append(editBtn);list.append(block);
  }
  const linked=el('linked-bookings');linked.replaceChildren();
- if(!b?.length)linked.textContent='紐付けされた予約はありません。';
- for(const x of b){divText('div',(x.booking_number||'予約')+'　'+dateJst(x.start_at)+'　'+x.menu_name+'　'+
+ if(bookingResult.status==='rejected')linked.textContent='予約履歴を読み込めませんでした。一覧を更新して再試行してください。';
+ else if(!b?.length)linked.textContent='紐付けされた予約はありません。';
+ for(const x of b||[]){divText('div',(x.booking_number||'予約')+'　'+dateJst(x.start_at)+'　'+x.menu_name+'　'+
  ({completed:'来店完了',no_show:'未来店',unmarked:'未記録'}[x.attendance_status]||x.status),linked,'item');}
 }
 async function editVisit(v){
