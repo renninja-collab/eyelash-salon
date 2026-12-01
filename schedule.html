@@ -16,6 +16,17 @@ button.secondary{background:#ede4dd;color:var(--ink)}button:disabled{opacity:.5}
 .clock{font-size:18px;font-weight:700}.memo{border-left:4px solid #bda291;background:#f6f0e9;padding:10px;margin-top:10px;white-space:pre-wrap}
 .memo.followup{border-left-color:#8b654e;background:#eee4d9}
 a{color:#7e5f4c}details>summary{font-weight:600;cursor:pointer}p{margin:7px 0}
+
+.fold{margin:12px 0;border:1px solid var(--line);border-radius:12px;background:var(--paper);overflow:hidden}
+.fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;min-height:44px;font-size:15px;font-weight:600}
+.fold>summary::-webkit-details-marker{display:none}.fold>summary::after{content:'▼';font-size:11px;color:var(--accent);flex:none}.fold[open]>summary::after{content:'▲'}
+.fold[open]>summary{border-bottom:1px solid var(--line)}.fold-body{padding:0 12px 4px;min-width:0}.fold-body>.panel{margin:10px 0;padding:14px;box-shadow:none}
+.admin-nav{text-align:center;display:flex;justify-content:center;flex-wrap:wrap;gap:7px 12px;margin:0 0 16px;font-size:13px}
+.account-footer{margin:22px 0 0;text-align:center}.account-footer .account-controls{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap}
+.account-footer button.secondary,.account-footer .account-link,.account-footer summary{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;font-size:12px;font-weight:600;border-radius:9px;background:#eee5df;color:var(--ink);text-decoration:none;cursor:pointer}
+.account-footer details{margin:8px auto;max-width:100%}.account-footer details[open]{text-align:left}.account-footer details[open]>summary{margin-bottom:8px}
+input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;width:100%;-webkit-appearance:none;appearance:none}
+
 </style></head><body><main>
 <header><div class="muted">EYELASH SALON · ADMIN</div><h1>予約カレンダー</h1>
 <a href="./admin-bookings.html">予約管理</a>　·　<a href="./customers.html">お客様管理</a></header>
@@ -33,8 +44,8 @@ a{color:#7e5f4c}details>summary{font-weight:600;cursor:pointer}p{margin:7px 0}
 <div id="day-list"></div>
 <p class="muted">メインメモと前回施術時の「施術メモ」は、お客様が台帳に紐付けられている場合に表示されます。日時変更やキャンセルは予約管理ページで行えます。</p>
 </section>
-<section class="panel">
-<h2>手入力で予約を登録</h2>
+<details class="fold" id="manual-booking-fold"><summary>予約入力</summary><div class="fold-body"><section class="panel">
+
 <p class="muted">最初に予約区分を3つから選択します。顧客番号は運営者専用です。リピーターなら番号を入れるだけで名前などを呼び出せます。</p>
 <label for="source">予約区分（必須）</label>
 <select id="source" required>
@@ -59,7 +70,7 @@ a{color:#7e5f4c}details>summary{font-weight:600;cursor:pointer}p{margin:7px 0}
 <label for="note">予約に関するメモ（任意）</label><textarea id="note" maxlength="500" placeholder="例：別の予約アプリから受付"></textarea>
 <button id="save" type="button" style="width:100%;margin-top:12px">カレンダーに予約を登録</button>
 <p class="muted">登録後は予約確定状態になり、時間枠が埋まります。メール通知は「新規＝確定＋前日」「リピーター＝前日のみ」「他社サイト＝送信なし」です。現在の自動メール設定がOFFなら送信されません。</p>
-</section>
+</section></div></details>
 <section class="panel">
 <h2>新規顧客の番号を施術順に確定</h2>
 <p class="muted">新規顧客は予約時点では番号を発行しません。来店完了を記録すると「採番待ち」になり、毎日0:05（日本時間）に前日分までを施術開始時刻順で自動採番します。</p>
