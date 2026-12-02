@@ -5,6 +5,7 @@
 <style>
 :root{--bg:#faf7f2;--paper:#fffdfa;--ink:#493b33;--muted:#8d7d72;--line:#e9e0d7;--accent:#9b7b68}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",sans-serif;line-height:1.65}main{max-width:520px;margin:0 auto;padding:25px 16px 70px}h1{text-align:center;font:normal 34px Georgia,serif;letter-spacing:.07em;margin:5px 0}.eyebrow{text-align:center;color:var(--accent);font:12px Georgia,serif;letter-spacing:.24em}.subtitle{text-align:center;font-size:12px;color:var(--muted);margin-bottom:20px}.panel{background:var(--paper);border:1px solid var(--line);border-radius:17px;padding:20px;margin:14px 0;box-shadow:0 6px 24px #493b3308}h2{font-size:17px;margin:0 0 12px}.note{font-size:12px;color:var(--muted);margin:8px 0}.alert{font-size:13px;padding:12px;border-radius:12px;background:#f2e9e2;margin:12px 0}.row{display:flex;gap:10px}.row>*{flex:1;min-width:0}label{display:block;font-size:13px;font-weight:600;margin:12px 0 5px}input,select,textarea{width:100%;padding:12px;font-size:16px;color:var(--ink);background:white;border:1px solid var(--line);border-radius:10px;min-height:46px}textarea{min-height:82px}input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--accent)}button{cursor:pointer;border:0;border-radius:10px;padding:12px 15px;font-size:14px;color:white;background:var(--accent);min-height:44px}button:disabled{opacity:.5;cursor:not-allowed}.month{display:flex;align-items:center;justify-content:space-between;margin:12px 0}.nav{background:white;color:var(--ink);border:1px solid var(--line);font-size:20px}.days,.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}.week{font-size:11px;color:var(--muted);margin:12px 0 6px}.day{background:transparent;color:var(--ink);padding:3px;min-height:43px;aspect-ratio:1;border:1px solid transparent;display:flex;align-items:center;justify-content:center;flex-direction:column}.day small{font-size:10px;color:var(--muted)}.day.selected{background:var(--accent);color:white}.day.selected small{color:white}.day:disabled{color:#c9beb6}.slot-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.slot{background:#f7f2ed;color:var(--ink);border:1px solid var(--line)}.slot.selected{background:var(--accent);color:white}.muted{color:var(--muted);font-size:13px}.hidden{display:none!important}.status{font-size:13px;padding:12px;border-radius:10px;background:#f0ece7;white-space:pre-wrap}.status.error{color:#9c3833;background:#fff0ed}.status.success{color:#315f3e;background:#e9f4e9}.consent{display:flex;gap:10px;align-items:flex-start;margin:16px 0}.consent label{margin:0;font-weight:400}a{color:var(--accent)}.footer{text-align:center;font-size:11px;color:var(--muted)}
+.day small{font-size:9px}#menu-note{font-weight:600}
 </style></head><body><main>
 <div class="eyebrow">PRIVATE EYELASH SALON</div><h1>eyelash salon</h1>
 <div class="subtitle">名古屋市港区小賀須 ｜ 予約申請の動作テスト</div>
@@ -21,7 +22,7 @@
 <div id="acquisition-field" class="hidden"><label for="acquisition-source">当サロンを知ったきっかけ（必須）</label><select id="acquisition-source" form="booking-form" disabled><option value="">選択してください</option><option>Instagram</option><option>Threads</option><option>紹介</option><option>インターネット</option><option>その他</option></select>
 <div id="acquisition-other-field" class="hidden"><label for="acquisition-other">その他の内容（必須）</label><input id="acquisition-other" form="booking-form" maxlength="100" placeholder="サロンを知ったきっかけをご記入ください" disabled></div></div>
 </section>
-<section class="panel"><h2>2. メニューを選択</h2><select id="menu"><option value="">読み込み中...</option></select><div class="note" id="menu-note">所要時間は選択したメニューにより変わります。</div></section>
+<section class="panel"><h2>2. メニューを選択</h2><select id="menu"><option value="">読み込み中...</option></select><div class="note" id="menu-note">平日料金を表示しています。土日は全メニュー＋500円です。</div></section>
 <section class="panel"><h2>3. ご希望の日付を選択</h2><div class="month"><button class="nav" id="prev" type="button" aria-label="前月">‹</button><strong id="month"></strong><button class="nav" id="next" type="button" aria-label="翌月">›</button></div>
 <div class="week"><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span><span>日</span></div><div class="days" id="days"></div><p class="note">○：公開中の営業日。予約可能な時間があるかは日付を押して確認してください。</p></section>
 <section class="panel"><h2 id="slot-title">4. ご希望の開始時間を選択</h2><div id="slots" class="muted">メニューと日付を選んでください。</div></section>
@@ -137,11 +138,19 @@ async function getPolicy() {
   console.error(error);
  }
 }
+const weekend=day=>!!day&&[0,6].includes(new Date(day+'T12:00:00+09:00').getUTCDay());
+const bookingPrice=(m,day)=>Number(m?.price_yen||0)+(weekend(day)?500:0);
+function updateMenuPrices(){
+ const sel=$('menu');
+ for(const option of sel.options){const m=menus.find(x=>x.name===option.value);if(m)option.textContent=m.name+'｜'+bookingPrice(m,selectedDay).toLocaleString()+'円';}
+ const m=menus.find(x=>x.name===sel.value);
+ $('menu-note').textContent=!selectedDay?'平日料金を表示しています。土日は全メニュー＋500円です。':(weekend(selectedDay)?'土日料金（＋500円）':'平日料金')+(m?'：'+bookingPrice(m,selectedDay).toLocaleString()+'円（所要時間 '+m.duration_minutes+'分）':'');
+}
 async function getMenus(){
  try {menus=await api('salon_menus?select=name,price_yen,duration_minutes&is_active=eq.true&order=display_order.asc');
  const menu=$('menu');menu.replaceChildren();
  const placeholder=new Option('メニューを選択してください','');menu.append(placeholder);
- for(const m of menus){menu.append(new Option(`${m.name}｜${Number(m.price_yen).toLocaleString()}円`,m.name));}
+ for(const m of menus){menu.append(new Option(`${m.name}｜${Number(m.price_yen).toLocaleString()}円`,m.name));}updateMenuPrices();
  }catch(e){$('menu').innerHTML='<option value="">メニューを読み込めませんでした</option>';console.error(e);}
 }
 async function getOpenDays(){
@@ -157,13 +166,13 @@ function render(){
  for(let n=1;n<=count;n++){
   const d=new Date(view.getFullYear(),view.getMonth(),n),day=jstDay(d);
   const b=document.createElement('button');b.type='button';b.className='day'+(selectedDay===day?' selected':'');
-  b.disabled=d<today||!openDays.has(day);b.innerHTML=`<span>${n}</span><small>${openDays.has(day)?'○':'・'}</small>`;
+  b.disabled=d<today||!openDays.has(day);b.innerHTML=`<span>${n}</span><small>${openDays.has(day)?(weekend(day)?'○ +500':'○'):'・'}</small>`;
   b.addEventListener('click',()=>pickDay(day));root.append(b);
  }
  $('prev').disabled=(view.getFullYear()===today.getFullYear()&&view.getMonth()===today.getMonth());
 }
-function resetSelection(){selectedDay='';selectedTime='';$('request-panel').classList.add('hidden');$('slots').textContent='日付を選んでください。';}
-async function pickDay(day){selectedDay=day;selectedTime='';$('request-panel').classList.add('hidden');render();await loadSlots();}
+function resetSelection(){selectedDay='';selectedTime='';updateMenuPrices();$('request-panel').classList.add('hidden');$('slots').textContent='日付を選んでください。';}
+async function pickDay(day){selectedDay=day;selectedTime='';updateMenuPrices();$('request-panel').classList.add('hidden');render();await loadSlots();}
 async function loadSlots(){
  if(!selectedDay)return;
  const menu=$('menu').value,root=$('slots');root.className='muted';root.textContent='空き時間を読み込んでいます...';
@@ -179,12 +188,12 @@ async function loadSlots(){
 function pickTime(t){selectedTime=t;
  for(const b of $('slots').querySelectorAll('button'))b.classList.toggle('selected',b.textContent===t);
  const item=menus.find(x=>x.name===$('menu').value);
- $('summary').textContent=`${selectedDay.replaceAll('-','/')} ${t}開始 ｜ ${item?.name||''} ｜ ${Number(item?.price_yen||0).toLocaleString()}円`;
+ $('summary').textContent=`${selectedDay.replaceAll('-','/')} ${t}開始 ｜ ${item?.name||''} ｜ ${bookingPrice(item,selectedDay).toLocaleString()}円${weekend(selectedDay)?'（土日＋500円含む）':''}`;
  $('request-panel').classList.remove('hidden');$('result').classList.add('hidden');$('request-panel').scrollIntoView({behavior:'smooth',block:'start'});
 }
 $('prev').addEventListener('click',()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);resetSelection();render();});
 $('next').addEventListener('click',()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);resetSelection();render();});
-$('menu').addEventListener('change',()=>{selectedTime='';$('request-panel').classList.add('hidden');if(selectedDay)loadSlots();});
+$('menu').addEventListener('change',()=>{selectedTime='';updateMenuPrices();$('request-panel').classList.add('hidden');if(selectedDay)loadSlots();});
 function updateAcquisitionFields(){
  const first=$('visit-type').value==='first', source=$('acquisition-source'), other=$('acquisition-other');
  $('acquisition-field').classList.toggle('hidden',!first);
@@ -261,7 +270,7 @@ $('booking-form').addEventListener('submit',async e=>{
   p_email:$('contact-email').value.trim(),
   p_off_choice:$('off').value,p_notes:$('notes').value.trim()};
  if(!chosen)return;
- if(!confirm(`【予約申請の確認】\n${selectedDay} ${selectedTime}\n${chosen.name}\n${data.p_customer_name}様\nご来店区分：${visitType==='first'?'初回':'再来'}\n※予約確定ではありません。\n\nこの内容で申請しますか？`))return;
+ if(!confirm(`【予約申請の確認】\n${selectedDay} ${selectedTime}\n${chosen.name}\n料金：${bookingPrice(chosen,selectedDay).toLocaleString()}円${weekend(selectedDay)?'（土日＋500円含む）':''}\n${data.p_customer_name}様\nご来店区分：${visitType==='first'?'初回':'再来'}\n※予約確定ではありません。\n\nこの内容で申請しますか？`))return;
  const result=$('result');result.className='status';result.textContent='申請中...';
  const btn=$('submit-btn');loading=true;btn.disabled=true;
  try{const number=await api('rpc/salon_submit_booking_v7',{method:'POST',body:data});
