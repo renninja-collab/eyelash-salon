@@ -66,7 +66,7 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;w
 <div><label for="manual-day">施術日</label><input id="manual-day" type="date"></div>
 <div><label for="manual-time">施術開始</label><input id="manual-time" type="time" step="1800" value="09:00"></div>
 </div>
-<label for="menu">施術メニュー</label><select id="menu"></select>
+<label for="menu">施術メニュー</label><select id="menu"></select><p id="manual-price" class="muted" aria-live="polite">土日は全メニュー＋500円です。</p>
 <label for="note">予約に関するメモ（任意）</label><textarea id="note" maxlength="500" placeholder="例：別の予約アプリから受付"></textarea>
 <button id="save" type="button" style="width:100%;margin-top:12px">カレンダーに予約を登録</button>
 <p class="muted">登録後は予約確定状態になり、時間枠が埋まります。メール通知は「新規＝確定＋前日」「リピーター＝前日のみ」「他社サイト＝送信なし」です。現在の自動メール設定がOFFなら送信されません。</p>
@@ -204,10 +204,18 @@ function updateManualCategory(){
    :'他社サイト：メールの自動送信なし';
  el('mail-rule').textContent+='（メール機能がOFFの場合は送信されません）';
 }
+function manualWeekend(day){return !!day&&[0,6].includes(new Date(day+'T12:00:00+09:00').getUTCDay());}
+function manualPrice(m,day){return Number(m?.price_yen||0)+(manualWeekend(day)?500:0);}
+function updateManualPrice(){
+ const day=el('manual-day').value,sel=el('menu'),m=menus.find(x=>x.name===sel.value);
+ for(const o of sel.options){const item=menus.find(x=>x.name===o.value);if(item)o.textContent=item.name+'（'+item.duration_minutes+'分・'+manualPrice(item,day).toLocaleString()+'円）';}
+ el('manual-price').textContent=m?'料金：'+manualPrice(m,day).toLocaleString()+'円'+(manualWeekend(day)?'（土日＋500円含む）':'（平日料金）'):'土日は全メニュー＋500円です。';
+}
+el('manual-day').addEventListener('change',updateManualPrice);el('menu').addEventListener('change',updateManualPrice);
 async function loadMenus(){
  menus=await api('salon_menus?select=name,price_yen,duration_minutes&is_active=eq.true&order=display_order.asc');
  const sel=el('menu');sel.replaceChildren();
- for(const m of menus)sel.append(new Option(m.name+'（'+m.duration_minutes+'分）',m.name));
+ for(const m of menus)sel.append(new Option(m.name+'（'+m.duration_minutes+'分）',m.name));updateManualPrice();
 }
 async function createBooking(){
  const number=el('customer-number').value.trim(),day=el('manual-day').value,time=el('manual-time').value;
@@ -224,7 +232,7 @@ async function createBooking(){
  const delivery=category==='new'?'確定メール・前日メール':category==='repeat'?'前日メールのみ':'メールなし';
  if(!confirm(day+' '+time+'　'+customer+' 様\n区分：'+
  ({new:'新規',repeat:'リピーター',other_site:'他社サイト'}[category])+
- '\n自動メール：'+delivery+'（メール機能ON時）\nこの内容で予約を確定登録しますか？'))return;
+ '\n料金：'+manualPrice(menus.find(m=>m.name===el('menu').value),day).toLocaleString()+'円'+(manualWeekend(day)?'（土日＋500円含む）':'')+'\n自動メール：'+delivery+'（メール機能ON時）\nこの内容で予約を確定登録しますか？'))return;
  const body={
   p_customer_number:existing?.customer_number??null,
   p_name:el('customer-name').value.trim(),p_name_kana:el('customer-kana').value.trim(),
