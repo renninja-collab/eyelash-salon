@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>eyelash salon | 予約カレンダー</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src https://jpiyjtwdnqgfjdvmvxgq.supabase.co; img-src 'self' data: blob: https://jpiyjtwdnqgfjdvmvxgq.supabase.co; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>eyelash salon | 予約カレンダー</title>
 <style>
 :root{--bg:#faf7f2;--paper:#fffdfa;--ink:#493b33;--muted:#86776a;--line:#e7dfd7;--accent:#9b7b68}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",sans-serif}
@@ -82,7 +84,7 @@ input[aria-invalid=true]{border-color:#a4473c;outline:1px solid #a4473c}
 <button id="finalize" class="secondary" type="button">未採番の顧客に番号を付ける</button>
 </section></div>
 <div id="message" class="status hidden" role="status"></div>
-</main><script src="./admin-extra.js?v=20261203-daily1"></script><script src="./admin-customer-tools.js?v=20261203-daily1"></script><script>
+</main><script src="./admin-extra.js?v=20261203-daily1"></script><script src="./admin-customer-tools.js?v=20261203-daily1"></script><script src="./admin-security.js?v=20261203-security1"></script><script>
 'use strict';
 const URLBASE='https://jpiyjtwdnqgfjdvmvxgq.supabase.co',PUBLIC_KEY='sb_publishable_0WJdc3bQYjImcdamMrF4aw_T-bOzFAk',SESSION_KEY='eyelash-salon-admin-session-v1';
 const el=id=>document.getElementById(id);
@@ -102,9 +104,9 @@ async function auth(path,body){
 }
 function saveSession(d){session={access_token:d.access_token,refresh_token:d.refresh_token,
  expires_at:d.expires_at||Math.floor(Date.now()/1000)+(d.expires_in||3600),email:d.user?.email||session?.email||''};
- sessionStorage.setItem(SESSION_KEY,JSON.stringify(session));}
+ sessionStorage.setItem(SESSION_KEY,JSON.stringify(session));SalonSecurity.touch();}
 async function token(){
- if(!session?.access_token)throw new Error('ログインが必要です。');
+ if(!session?.access_token||!SalonSecurity.fresh())throw new Error('再ログインが必要です。');
  if(session.expires_at&&Math.floor(Date.now()/1000)>=session.expires_at-90){
   const d=await auth('token?grant_type=refresh_token',{refresh_token:session.refresh_token});saveSession(d);
  }
@@ -301,7 +303,8 @@ function showAdmin(){
 }
 el('login-form').addEventListener('submit',e=>{e.preventDefault();run(el('login-btn'),async()=>{
  const data=await auth('token?grant_type=password',{email:el('login-email').value.trim(),password:el('login-password').value});
- saveSession(data);
+ el('login-password').value='';
+ saveSession(await SalonSecurity.verify(PUBLIC_KEY,data));
  if(await api('rpc/salon_is_admin',{method:'POST',body:{}})!==true)throw new Error('管理者権限がありません。');
  el('login-password').value='';showAdmin();
 });});
@@ -329,11 +332,12 @@ el('finalize').addEventListener('click',()=>run(el('finalize'),async()=>{
 el('day').value=todayJst();el('manual-day').value=todayJst();el('finalize-day').value=todayJst();
 (async()=>{try{
  const previous=sessionStorage.getItem(SESSION_KEY);
- if(previous){
+ if(previous&&SalonSecurity.fresh()){
   session=JSON.parse(previous);
-  if(await api('rpc/salon_is_admin',{method:'POST',body:{}})===true){showAdmin();return;}
+  if(SalonSecurity.aal(session.access_token)==='aal2'&&await api('rpc/salon_is_admin',{method:'POST',body:{}})===true){showAdmin();return;}
  }
 }catch(e){console.info('login required');}
-session=null;sessionStorage.removeItem(SESSION_KEY);
+session=null;SalonSecurity.clear();
 })();
+SalonSecurity.protect(()=>{session=null;SalonSecurity.clear();location.reload();});
 </script></body></html>
