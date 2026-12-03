@@ -312,6 +312,7 @@ function addBookingPaymentTools(card,b,options={}) {
     await reloadPayment();
     if(extraEl('extra-payment-month'))await extraLoadSales().catch(e=>showMessage('入金記録は保存済みですが売上表示の更新に失敗しました：'+e.message,'error'));
     showMessage('入金内容を保存しました。月別売上にも反映されます。', 'success');
+    if(typeof options.onSaved==='function')await options.onSaved();
   }));
   payDelete.addEventListener('click', () => runAction(payDelete, async () => {
     if (!confirm(b.booking_number + ' の入金記録を削除しますか？\n誤登録の修正に使用してください。')) return;
@@ -321,6 +322,7 @@ function addBookingPaymentTools(card,b,options={}) {
     await reloadPayment();
     if(extraEl('extra-payment-month'))await extraLoadSales().catch(e=>showMessage('入金記録は保存済みですが売上表示の更新に失敗しました：'+e.message,'error'));
     showMessage('入金記録を削除しました。', 'success');
+    if(typeof options.onSaved==='function')await options.onSaved();
   }));
   card.append(payment);
 }
