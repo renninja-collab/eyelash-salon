@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>eyelash salon | 顧客台帳（管理者専用）</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src https://jpiyjtwdnqgfjdvmvxgq.supabase.co; img-src 'self' data: blob: https://jpiyjtwdnqgfjdvmvxgq.supabase.co; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>eyelash salon | 顧客台帳（管理者専用）</title>
 <style>
 :root{--bg:#faf7f2;--paper:#fffdfa;--ink:#493b33;--muted:#8d7d72;--line:#e9e0d7;--accent:#9b7b68;--danger:#ad514a}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.65 -apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",sans-serif}
@@ -102,7 +104,7 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;w
 <div class="account-footer"><p class="muted">管理者専用・顧客番号は非公開</p><div class="account-controls"><a class="account-link" href="./admin-bookings.html#password-settings">パスワード変更</a><button class="secondary" type="button" id="logout-btn">ログアウト</button></div></div>
 </div>
 <div id="message" class="status hidden" role="status" aria-live="polite"></div>
-</main><script>
+</main><script src="./admin-security.js?v=20261203-security1"></script><script>
 'use strict';
 const DB='https://jpiyjtwdnqgfjdvmvxgq.supabase.co';
 const KEY='sb_publishable_0WJdc3bQYjImcdamMrF4aw_T-bOzFAk';
@@ -122,9 +124,9 @@ async function auth(path,body,token){
 }
 function saveSession(d){session={access_token:d.access_token,refresh_token:d.refresh_token,
  expires_at:d.expires_at||Math.floor(Date.now()/1000)+(d.expires_in||3600),email:d.user?.email||session?.email||''};
- sessionStorage.setItem(STORAGE,JSON.stringify(session));}
+ sessionStorage.setItem(STORAGE,JSON.stringify(session));SalonSecurity.touch();}
 async function token(){
- if(!session?.access_token)throw new Error('管理者ログインが必要です。');
+ if(!session?.access_token||!SalonSecurity.fresh())throw new Error('再ログインが必要です。');
  if(session.expires_at&&Math.floor(Date.now()/1000)>=session.expires_at-90){
   const refreshed=await auth('token?grant_type=refresh_token',{refresh_token:session.refresh_token});saveSession(refreshed);
  }
@@ -351,13 +353,14 @@ async function report(){
 }
 el('login-form').addEventListener('submit',e=>{e.preventDefault();run(el('login-btn'),async()=>{
  const d=await auth('token?grant_type=password',{email:el('login-email').value.trim(),password:el('login-password').value});
- saveSession(d);
+ el('login-password').value='';
+ saveSession(await SalonSecurity.verify(KEY,d));
  if(await api('rpc/salon_is_admin',{method:'POST',body:{}})!==true) {
-  session=null;sessionStorage.removeItem(STORAGE);throw new Error('管理者権限がありません。');
+  session=null;SalonSecurity.clear();throw new Error('管理者権限がありません。');
  }
  el('login-password').value='';showApp();
 });});
-el('logout-btn').addEventListener('click',()=>{session=null;sessionStorage.removeItem(STORAGE);customers=[];active=null;showLogin();});
+el('logout-btn').addEventListener('click',async()=>{try{if(session?.access_token)await auth('logout?scope=local',null,session.access_token);}catch{}session=null;SalonSecurity.clear();location.reload();});
 el('customer-search').addEventListener('input',renderList);
 el('reload-btn').addEventListener('click',()=>run(el('reload-btn'),refresh));
 el('new-mode').addEventListener('change',updateRegistrationMode);updateRegistrationMode();
@@ -379,11 +382,12 @@ el('report-month').value=new Date(Date.now()+9*3600000).toISOString().slice(0,7)
 (async()=>{
  try{
   const prev=sessionStorage.getItem(STORAGE);
-  if(prev){
+  if(prev&&SalonSecurity.fresh()){
    session=JSON.parse(prev);
-   if(await api('rpc/salon_is_admin',{method:'POST',body:{}})===true){showApp();return;}
+   if(SalonSecurity.aal(session.access_token)==='aal2'&&await api('rpc/salon_is_admin',{method:'POST',body:{}})===true){showApp();return;}
   }
  }catch(e){console.info('Admin authentication required.');}
- session=null;sessionStorage.removeItem(STORAGE);showLogin();
+ session=null;SalonSecurity.clear();showLogin();
 })();
+SalonSecurity.protect(()=>{session=null;SalonSecurity.clear();location.reload();});
 </script></body></html>
