@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src https://jpiyjtwdnqgfjdvmvxgq.supabase.co; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>eyelash salon | ご予約</title>
 <style>
 :root{--bg:#faf7f2;--paper:#fffdfa;--ink:#493b33;--muted:#8d7d72;--line:#e9e0d7;--accent:#9b7b68}
@@ -38,6 +40,7 @@
 <section class="panel"><h2 id="slot-title">4. ご希望の開始時間を選択</h2><div id="slots" class="muted">メニューと日付を選んでください。</div></section>
 <section class="panel hidden" id="request-panel"><h2>5. お客様情報の入力</h2><p id="summary" class="status"></p>
 <form id="booking-form">
+<p class="note">入力された情報は予約管理、施術、ご連絡等のために利用します。入力前に<a href="./privacy.html" target="_blank" rel="noopener noreferrer">個人情報の取り扱いについて</a>をご確認ください。</p>
 <label for="customer-name">お名前（フルネーム・必須）</label><input id="customer-name" maxlength="80" autocomplete="name" placeholder="例：山田 花子" required>
 <label for="customer-kana">フリガナ（全角カタカナ・必須）</label><input id="customer-kana" maxlength="100" autocomplete="off" placeholder="例：ヤマダ ハナコ" required>
 <p class="note">お名前は正式なフルネームと、読み方を全角カタカナで入力してください。</p>
@@ -62,7 +65,7 @@
 <button id="submit-btn" style="width:100%" type="submit" disabled>内容を確認して予約申請</button>
 </form><div id="result" class="status hidden" role="status" aria-live="polite"></div>
 </section>
-<p class="footer">© eyelash salon ・ 予約は管理者の承認後に確定します。</p>
+<p class="footer">© eyelash salon ・ 予約は管理者の承認後に確定します。<br><a href="./privacy.html">個人情報の取り扱いについて</a></p>
 </main><script>
 'use strict';
 const SUPABASE_URL='https://jpiyjtwdnqgfjdvmvxgq.supabase.co';
