@@ -22,10 +22,15 @@ window.SalonSecurity=(()=>{
   form.addEventListener('submit',async e=>{e.preventDefault();if(busy||!/^[0-9]{6}$/.test(code.value))return;busy=true;yes.disabled=no.disabled=true;try{const result=await verify(code.value);close(result);}catch{status.textContent='認証できませんでした。最新の6桁コードを入力してください。';code.value='';code.focus();}finally{busy=false;yes.disabled=no.disabled=false;}});
   dialog.showModal();
  });}
+ async function rpc(key,token,name){
+  const r=await fetch(base+'/rest/v1/rpc/'+name,{method:'POST',cache:'no-store',headers:{apikey:key,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:'{}'});
+  if(!r.ok||await r.json()!==true)throw Error('管理者認証を確認できません。');
+ }
+ async function activate(key,data){await rpc(key,data.access_token,'salon_admin_activate_mfa');return data;}
  async function verify(key,data){
   if(!data?.access_token)throw Error('ログインが必要です。');
-  if(aal(data.access_token)==='aal2')return data;
-  const token=data.access_token;const u=await request(key,token,'user');let factors=Array.isArray(u?.factors)?u.factors:[];
+  const token=data.access_token;await rpc(key,token,'salon_admin_identity');
+  if(aal(token)==='aal2')return activate(key,data);const u=await request(key,token,'user');let factors=Array.isArray(u?.factors)?u.factors:[];
   let factor=factors.find(f=>f.status==='verified'&&f.factor_type==='totp'),enroll=null;
   if(!factor){
    if(factors.some(f=>f.status==='verified'))throw Error('登録済みの認証方法を確認してください。');
@@ -36,11 +41,11 @@ window.SalonSecurity=(()=>{
   try{return await ask(enroll?.totp?.secret,enroll?.totp?.qr_code,async code=>{
    const id=encodeURIComponent(factor.id);const challenge=await request(key,token,'factors/'+id+'/challenge','POST',{});
    const result=await request(key,token,'factors/'+id+'/verify','POST',{challenge_id:challenge.id,code});
-   if(!result?.access_token||!result.refresh_token||aal(result.access_token)!=='aal2')throw Error('認証結果を確認できません。');return {...result,user:result.user||u};
+   if(!result?.access_token||!result.refresh_token||aal(result.access_token)!=='aal2')throw Error('認証結果を確認できません。');return await activate(key,{...result,user:result.user||u});
   });}catch(e){if(enroll)try{await request(key,token,'factors/'+encodeURIComponent(factor.id),'DELETE');}catch{}throw e;}
  }
  function touch(){sessionStorage.setItem(activity,String(Date.now()));}
- function fresh(){const t=Number(sessionStorage.getItem(activity)||0);return t>0&&Date.now()-t<MAX_IDLE;}
+ function fresh(){const t=Number(sessionStorage.getItem(activity)||0);return t>0&&Date.now()>=t&&Date.now()-t<MAX_IDLE;}
  function clear(){sessionStorage.removeItem(store);sessionStorage.removeItem(activity);}
  function protect(onLock){let last=0,locked=false;const lock=()=>{if(locked)return;locked=true;clear();onLock();};function check(){if(sessionStorage.getItem(store)&&!fresh())lock();}
   function activityEvent(){if(!sessionStorage.getItem(store))return;if(!fresh()){lock();return;}if(Date.now()-last>10000){last=Date.now();touch();}}
