@@ -21,9 +21,10 @@ function securityStatus(message,token=''){
  $('turnstile-status').textContent=message;
  syncSubmit();
 }
-function securityFailure(){
+function securityFailure(code){
  turnstileLoading=false;
- securityStatus('セキュリティ認証に接続できません。認証をやり直すか、ページを再読み込みしてください。');
+ const safeCode=/^[0-9]{6}$|^SCRIPT_LOAD$|^SCRIPT_INIT$|^WIDGET_INIT$|^RESET_FAILED$/.test(String(code))?String(code):'UNKNOWN';
+ securityStatus('セキュリティ認証に接続できません（コード：'+safeCode+'）。認証をやり直すか、ページを再読み込みしてください。');
 }
 function mountTurnstile(){
  if(turnstileWidget!==null){turnstileLoading=false;syncSubmit();return;}
@@ -31,17 +32,17 @@ function mountTurnstile(){
   window.turnstile.ready(()=>{
    try{
     turnstileWidget=window.turnstile.render('#turnstile-widget',{
-     sitekey:TURNSTILE_SITE_KEY,action:'salon_booking',theme:'light',size:'flexible',
+     sitekey:TURNSTILE_SITE_KEY,action:'salon_booking',theme:'light',size:'compact',
      appearance:'interaction-only','refresh-expired':'auto',
      callback:token=>securityStatus('セキュリティ認証が完了しました。',token),
      'expired-callback':()=>securityStatus('認証の有効期限が切れました。再認証しています。'),
-     'error-callback':()=>{securityFailure();return true;},
+     'error-callback':code=>{securityFailure(code);return true;},
      'timeout-callback':()=>securityStatus('認証がタイムアウトしました。認証をやり直してください。')
     });
     turnstileLoading=false;syncSubmit();
-   }catch{securityFailure();}
+   }catch{securityFailure('WIDGET_INIT');}
   });
- }catch{securityFailure();}
+ }catch{securityFailure('WIDGET_INIT');}
 }
 function ensureTurnstile(){
  if(turnstileWidget!==null||turnstileLoading)return;
@@ -51,15 +52,15 @@ function ensureTurnstile(){
  const script=document.createElement('script');turnstileScript=script;
  script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
  script.async=true;
- script.onload=()=>{if(window.turnstile)mountTurnstile();else securityFailure();};
- script.onerror=()=>{script.remove();turnstileScript=null;securityFailure();};
+ script.onload=()=>{if(window.turnstile)mountTurnstile();else securityFailure('SCRIPT_INIT');};
+ script.onerror=()=>{script.remove();turnstileScript=null;securityFailure('SCRIPT_LOAD');};
  document.head.append(script);
 }
 function retryTurnstile(){
  if(loading||turnstileLoading)return;
  if(turnstileWidget===null){if(turnstileScript&&!window.turnstile){turnstileScript.remove();turnstileScript=null;}ensureTurnstile();return;}
  securityStatus('セキュリティ認証をやり直しています...');
- try{window.turnstile.reset(turnstileWidget);}catch{securityFailure();}
+ try{window.turnstile.reset(turnstileWidget);}catch{securityFailure('RESET_FAILED');}
 }
 $('turnstile-retry').addEventListener('click',retryTurnstile);
 async function submitVerifiedBooking(booking,token){
