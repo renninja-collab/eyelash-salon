@@ -113,7 +113,7 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;w
 <h2>予約申請の確認</h2><p class="muted">通常は対応中・今後の予約を施術日時順に表示します。来店完了・入金済みの予約は「すべて」や「過去の予約」で確認できます。</p>
 <p class="muted">このサイトからの予約は「仮受付」で入り、承認すると確定します。メール送信の設定が有効であれば、お客様へ確定メールを自動送信します。無効の場合は手動で連絡してください。口頭・DM・電話の新規・リピーター予約は、メールアドレスがある場合に確定メールと前日メールを送ります。他社サイト予約と日時変更は個別連絡です。</p>
 <div class="row" style="margin:12px 0"><div><label for="booking-filter">表示</label><select id="booking-filter"><option value="active" selected>対応中・今後の予約</option><option value="pending">仮受付のみ</option><option value="today">今日の予約</option><option value="future">今後の予約（明日以降）</option><option value="past">過去の予約（昨日以前）</option><option value="unmarked">来店未処理（開始時刻経過）</option><option value="all">すべて（完了分を含む）</option></select></div><div style="align-self:end"><button class="secondary" id="reload-bookings" style="width:100%">予約一覧を更新</button></div></div>
-<div class="status" style="margin:12px 0"><strong>予約申請のテスト受付：</strong><span id="booking-switch-state">確認中...</span><p class="muted">テスト用として一時的にONにできます。URLを知っている人は誰でも予約申請できるため、テスト終了後は必ずOFFにしてください。ご連絡先は fuka.eyelash.nagoya@gmail.com に設定済みです。</p><button id="booking-toggle" class="secondary" type="button">受付状態を変更</button></div>
+<div class="status" style="margin:12px 0"><strong>予約申請の受付：</strong><span id="booking-switch-state">確認中...</span><p class="muted">受付ONにすると、お客様が予約ページから申請できます。OFFにすると空き枠は確認できますが、申請は停止します。URLを知っている方は誰でも申請できます。ご連絡先は fuka.eyelash.nagoya@gmail.com に設定済みです。</p><button id="booking-toggle" class="secondary" type="button">受付状態を変更</button></div>
 <p id="booking-list-note" class="muted"></p><div id="booking-list" class="muted" aria-live="polite">予約一覧を読み込みます。</div><div class="row" id="booking-pages" style="margin-top:10px" hidden><button type="button" id="booking-prev" class="secondary">前の100件</button><button type="button" id="booking-next" class="secondary">次の100件</button></div>
 </section>
 
@@ -152,7 +152,7 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;w
 <details class="fold" id="mail-fold"><summary>自動送信メール</summary><div class="fold-body"><section class="panel" id="mail-settings-panel">
 <h2>予約確定メール・前日メールの設定</h2>
 <p class="muted">予約フォームからの予約と、メールアドレスを入力した口頭・DM・電話の新規・リピーター予約には確定メールと前日メールを送ります。手入力でメールアドレスがない場合と他社サイト予約には自動送信しません。</p>
-<p class="muted">送信元：Fuka Eyelash の専用Gmail。送信テストの受信と内容の確認後、本番運用を始めるときに自動メールを有効にしてください。ONにする前の確定済み予約には遡って送信されません。</p>
+<p class="muted">送信元：Fuka Eyelash の専用Gmail。自動メールをONにすると、対象のご予約に確定メール・前日メールを送信します。ONにする前の確定済み予約には遡って送信されません。</p>
 <label for="mail-confirm-subject">確定メールの件名</label><input id="mail-confirm-subject" maxlength="160">
 <label for="mail-confirm-body">確定メールの本文（全文）</label>
 <textarea id="mail-confirm-body" maxlength="3000" style="width:100%;min-height:360px;font:inherit;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px"></textarea><p class="muted">文章・改行・絵文字を自由に編集できます。{{お名前}}・{{予約内容}}・{{住所}}・{{駐車場写真}} は自動差し込み用です。消さずに残してください。</p><details class="fold"><summary>送信イメージを確認</summary><div class="fold-body"><p class="muted">架空の予約で表示しています。編集内容が反映されます。</p><div class="status" id="mail-confirm-preview"></div></div></details>
@@ -185,9 +185,9 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;w
 <div id="extra-sales-status" class="status" aria-live="polite">ログイン後に集計します。</div>
 <h2 style="margin-top:20px">この月の入金一覧</h2>
 <div id="extra-payment-list" class="muted">読み込み中...</div>
-<p class="muted">テスト予約に入金を記録すると、その金額も集計されます。本番前に不要なテスト記録を削除してください。</p>
+<p class="muted">入金を記録した金額が売上に集計されます。</p>
 </section>
-<section class="panel"><h2>お客様向けページ</h2><p class="muted">変更後、空き枠ページを再読み込みすると内容を確認できます。管理画面のURLは公開ページに載せる必要はありません。</p><a href="./index.html" target="_blank" rel="noopener noreferrer">公開中の空き枠ページを開く</a><p style="margin:12px 0 0"><a href="./reserve-preview.html" target="_blank" rel="noopener noreferrer">完成イメージ（予約申請プレビュー）を確認する</a></p><p class="muted">プレビューは公開前のテスト画面です。実際のお客様への共有はまだ控えてください。</p></section>
+<section class="panel"><h2>お客様向けページ</h2><p class="muted">お客様に共有する予約ページです。営業日やメニューなどの設定を変更した後は、ページを再読み込みしてご確認ください。管理画面のURLは共有しないでください。</p><a href="./index.html" target="_blank" rel="noopener noreferrer">お客様向け予約ページを開く</a></section>
 <div class="account-footer"><div class="muted" id="user-label"></div><div id="password-settings"><details id="password-change-details"><summary style="cursor:pointer;font-weight:600">パスワード変更</summary>
 <p class="muted">管理者アカウントのパスワードを変更します。新しいパスワードは16文字以上、72バイト以内にしてください。変更後は再ログインが必要です。</p>
 <form id="password-change-form" autocomplete="on">
@@ -669,7 +669,7 @@ async function loadBookings() {
         for (const [status,text,clazz] of [['confirmed','承認する',''],['declined','お断り','danger']]) {
           const btn=document.createElement('button');btn.className=clazz;btn.textContent=text;
           btn.addEventListener('click',()=>runAction(btn,async()=>{
-            if(!confirm(`${b.booking_number} を「${text}」に変更しますか？\nお客様への連絡は別途必要です。`))return;
+            if(!confirm(`${b.booking_number} を「${text}」に変更しますか？\n${status==='confirmed'&&b.booking_source==='web'&&typeof salonMailEnabled==='boolean'&&salonMailEnabled?'確定メールが自動送信されます。':'お客様への連絡は別途必要です。'}`))return;
             const changed=await api(`salon_bookings?id=eq.${b.id}&status=eq.pending`, {
               method:'PATCH',prefer:'return=representation',body:{status}
             });
@@ -883,23 +883,23 @@ if (b.status === 'pending' || b.status === 'confirmed') {
     console.error(e);
   }
 }
-// テスト期間だけ受付をONにできる管理者限定スイッチ。
+// お客様向け予約受付を管理するスイッチ。
 let bookingAccepting=false;
 async function loadBookingControl() {
   const rows=await api('salon_booking_control?select=accepting&id=eq.true');
   bookingAccepting=!!rows?.[0]?.accepting;
   $('booking-switch-state').textContent=bookingAccepting?'ON（申請できる）':'OFF（申請停止中）';
-  $('booking-toggle').textContent=bookingAccepting?'テスト受付をOFFにする':'テスト受付をONにする';
+  $('booking-toggle').textContent=bookingAccepting?'予約受付をOFFにする':'予約受付をONにする';
 }
 $('booking-toggle').addEventListener('click',()=>runAction($('booking-toggle'),async()=>{
   const next=!bookingAccepting;
-  if(!confirm(next?'【テスト用】予約受付をONにしますか？\nURLを知っている人は誰でも予約申請できます。実際のお客様にはURLを共有せず、終了後は必ずOFFにしてください。\nお問い合わせ先には fuka.eyelash.nagoya@gmail.com を登録しています。':'テスト受付をOFFにしますか？'))return;
+  if(!confirm(next?'予約受付をONにしますか？\nURLを知っている方は誰でも予約申請できます。公開前に確認する場合は、ご自身のメールアドレスで申請してください。':'予約受付をOFFにしますか？'))return;
   await api('salon_booking_control?id=eq.true',{
     method:'PATCH',prefer:'return=representation',
     body:{accepting:next,updated_at:new Date().toISOString()}
   });
   await loadBookingControl();
-  showMessage(next?'テスト受付をONにしました。':'テスト受付をOFFにしました。','success');
+  showMessage(next?'予約受付をONにしました。':'予約受付をOFFにしました。','success');
 }));
 
 $('booking-filter').addEventListener('change',()=>{bookingPage=0;loadBookings();});
