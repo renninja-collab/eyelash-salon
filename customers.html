@@ -54,13 +54,15 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;w
 <label for="edit-phone">電話番号</label><input id="edit-phone" type="tel" maxlength="20">
 <label for="edit-email">メールアドレス</label><input id="edit-email" type="email" maxlength="254">
 <label for="edit-instagram">Instagram ID</label><input id="edit-instagram" maxlength="30">
-<label for="edit-past-count">移行前の来店回数（わかる範囲）</label><input id="edit-past-count" type="number" min="0" max="10000">
-<div class="row"><div><label for="edit-past-first">移行前の初回来店日</label><input id="edit-past-first" type="date"></div><div><label for="edit-past-last">移行前の最終来店日</label><input id="edit-past-last" type="date"></div></div>
 <label for="edit-note">メインメモ（いつでも有効）</label><textarea id="edit-note" maxlength="2000" placeholder="お客様情報など。いつでも編集できます。"></textarea>
 <button id="main-memo-save" type="button" class="secondary" style="width:100%;margin-top:8px">メインメモだけを保存</button>
 <p class="muted">メモは「メインメモ」と「施術メモ」の2種類です。施術メモは日付ごとの履歴に残り、次の予約時にカレンダー上部へ表示されます。</p>
-<div id="historical-note-area" class="hidden"><label for="edit-historical-note">移行前の最後の施術メモ</label><textarea id="edit-historical-note" maxlength="2000" placeholder="既存のお客様の最後の施術内容"></textarea><p class="muted">移行後に新しい来店履歴があれば、次回予約にはそちらの最新施術メモが優先されます。</p></div>
 <button id="edit-save" type="button" style="width:100%;margin-top:10px">お客様情報を保存</button>
+<details class="fold" id="historical-edit-fold"><summary>移行前のデータを修正（必要な場合のみ）</summary><div class="fold-body" style="padding-bottom:12px"><p class="muted">以前の記録に誤りが見つかった場合だけ修正してください。通常の来店は下の来店履歴や予約カレンダーから記録します。</p>
+<label for="edit-past-count">移行前の来店回数（わかる範囲）</label><input id="edit-past-count" type="number" min="0" max="10000">
+<div class="row"><div><label for="edit-past-first">移行前の初回来店日</label><input id="edit-past-first" type="date"></div><div><label for="edit-past-last">移行前の最終来店日</label><input id="edit-past-last" type="date"></div></div>
+<div id="historical-note-area" class="hidden"><label for="edit-historical-note">移行前の最後の施術メモ</label><textarea id="edit-historical-note" maxlength="2000" placeholder="既存のお客様の最後の施術内容"></textarea><p class="muted">移行後に新しい来店履歴があれば、次回予約にはそちらの最新施術メモが優先されます。</p></div>
+<button id="historical-save" type="button" class="secondary" style="width:100%;margin-top:10px">移行前のデータを保存</button></div></details>
 <h2 style="margin-top:25px">来店履歴</h2><div id="visits-list">読み込み中...</div>
 <div class="status"><strong>過去の来店を追加</strong>
 <p class="muted">紙の記録にある過去来店日を登録できます。予約データがない場合でも記録できます。</p>
@@ -70,7 +72,7 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;w
 <h2 style="margin-top:25px">紐付いた予約</h2><div id="linked-bookings" class="muted">読み込み中...</div>
 </section>
 <details class="fold" id="customer-register-fold"><summary>お客様カルテ新規登録</summary><div class="fold-body"><section class="panel">
-<p class="muted">予約システム利用前のお客様を、これまでの顧客番号のまま登録できます。今後の新規のお客様は通常、予約管理から来店完了にすると自動登録されます。</p>
+<p class="muted">予約システム利用前のお客様を、これまでの顧客番号のまま登録できます。今後の新規のお客様は通常、予約カレンダーから来店完了にすると自動登録されます。</p>
 <label for="new-mode">登録方法</label><select id="new-mode"><option value="import">既存のお客様を登録</option><option value="walkin">新規のお客様を直接登録（予備）</option></select>
 <div id="import-number"><label for="new-number">既存の顧客番号（必須）</label><input id="new-number" type="number" inputmode="numeric" min="1" step="1" required placeholder="例：47"></div>
 <p id="walkin-help" class="muted hidden">予約を登録せずに施術が終わった場合のみ使用します。顧客番号は来店順に自動採番されます。</p>
@@ -185,7 +187,9 @@ async function openCustomer(id,scroll=false){
  const pairs={'edit-name':c.name,'edit-kana':c.name_kana,'edit-phone':c.phone,'edit-email':c.email,
  'edit-instagram':c.instagram_username,'edit-past-count':c.historical_visit_count,
  'edit-past-first':c.historical_first_visit,'edit-past-last':c.historical_last_visit,'edit-note':c.treatment_notes,'edit-historical-note':c.historical_last_treatment_note};
- el('historical-note-area').classList.toggle('hidden',!c.imported_customer);
+ el('historical-edit-fold').open=false;
+ el('historical-edit-fold').classList.toggle('hidden',!c.imported_customer&&!num(c.historical_visit_count)&&!c.historical_first_visit&&!c.historical_last_visit&&!c.historical_last_treatment_note);
+ el('historical-note-area').classList.toggle('hidden',!c.imported_customer&&!c.historical_last_treatment_note);
  for(const [key,value] of Object.entries(pairs))el(key).value=value??'';
  if(scroll)el('customer-detail').scrollIntoView({behavior:'smooth',block:'start'});
  el('visits-list').textContent='読み込み中...';
@@ -198,12 +202,13 @@ async function openCustomer(id,scroll=false){
  const v=visitResult.status==='fulfilled'?visitResult.value:null,b=bookingResult.status==='fulfilled'?bookingResult.value:null;
  visits=v||[];
  const total=num(c.historical_visit_count)+visits.length;
- const dates=[c.historical_last_visit,...visits.map(x=>x.visited_on)].filter(Boolean).sort();
+ const dates=[c.historical_first_visit,c.historical_last_visit,...visits.map(x=>x.visited_on)].filter(Boolean).sort();
+ const firstDates=[c.historical_first_visit,...visits.map(x=>x.visited_on)].filter(Boolean).sort();
  const older=c.imported_customer&&num(c.historical_visit_count)===0;
- el('detail-counts').textContent=visitResult.status==='rejected'?'来店回数・日付の取得に失敗しました。登録情報は下の欄で確認できます。':'管理上の来店記録：'+total+'回'
+ el('detail-counts').textContent=visitResult.status==='rejected'?'来店回数・日付の取得に失敗しました。登録情報は下の欄で確認できます。':'累計来店回数：'+total+'回'
   +(older?'（既存のお客様の過去回数は未入力）':'')
-  +'\n前回来店日：'+(dates.length?jpDate(dates.at(-1)):'未登録')
-  +'\n初回来店日：'+(c.historical_first_visit?jpDate(c.historical_first_visit):(visits.length?jpDate(visits.map(x=>x.visited_on).sort()[0]):'未登録'));
+  +'\n最終来店日：'+(dates.length?jpDate(dates.at(-1)):'未登録')
+  +'\n初回来店日：'+(firstDates.length?jpDate(firstDates[0]):'未登録');
  const list=el('visits-list');list.replaceChildren();
  if(visitResult.status==='rejected')list.textContent='来店履歴を読み込めませんでした。一覧を更新して再試行してください。';
  else if(!visits.length)list.textContent='移行後の来店履歴はまだありません。';
@@ -292,21 +297,31 @@ async function updateCustomer(){
  if(!name)throw new Error('名前を入力してください。');
  const payload={name,name_kana:el('edit-kana').value.trim()||null,phone:el('edit-phone').value.trim()||null,
  email:el('edit-email').value.trim()||null,instagram_username:el('edit-instagram').value.trim()||null,
- historical_visit_count:num(el('edit-past-count').value),
- historical_first_visit:el('edit-past-first').value||null,historical_last_visit:el('edit-past-last').value||null,
  treatment_notes:el('edit-note').value.trim()||null,updated_at:new Date().toISOString()};
  if(payload.treatment_notes&&payload.treatment_notes.length>2000)throw new Error('メモは2000文字までです。');
- if(active.imported_customer){
-  const historicalNote=el('edit-historical-note').value.trim();
-  if(historicalNote.length>2000)throw new Error('施術メモは2000文字以内です。');
-  if(historicalNote!==(active.historical_last_treatment_note||'')){
-   payload.historical_last_treatment_note=historicalNote||null;
-   payload.historical_last_treatment_note_written_at=historicalNote?new Date().toISOString():null;
-  }
- }
  const rows=await api('salon_customers?id=eq.'+active.id,{method:'PATCH',body:payload,prefer:'return=representation'});
  if(!rows?.length)throw new Error('更新を確認できません。');
  await refresh();setMessage('お客様の情報を保存しました。');
+}
+async function saveHistoricalData(){
+ if(!active)throw Error('お客様を選択してください。');
+ const id=active.id;
+ if(el('historical-edit-fold').classList.contains('hidden'))throw Error('移行前データの修正対象ではありません。');
+ const raw=el('edit-past-count').value,count=Number(raw);
+ const first=el('edit-past-first').value||null,last=el('edit-past-last').value||null;
+ const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+ if(raw===''||!Number.isInteger(count)||count<0||count>10000)throw Error('来店回数は0〜10000の整数で入力してください。');
+ if((first&&first>today)||(last&&last>today)||(first&&last&&first>last))throw Error('来店日の前後関係を確認してください。');
+ const payload={historical_visit_count:count,historical_first_visit:first,historical_last_visit:last,updated_at:new Date().toISOString()};
+ if(!el('historical-note-area').classList.contains('hidden')){
+  const note=el('edit-historical-note').value.trim();
+  if(note.length>2000)throw Error('施術メモは2000文字以内です。');
+  if(note!==(active.historical_last_treatment_note||'')){payload.historical_last_treatment_note=note||null;payload.historical_last_treatment_note_written_at=note?new Date().toISOString():null;}
+ }
+ if(!confirm('移行前の来店データを修正しますか？ 累計回数・初回・最終来店日の表示にも反映されます。'))return;
+ const rows=await api('salon_customers?id=eq.'+id,{method:'PATCH',body:payload,prefer:'return=representation'});
+ if(rows?.length!==1)throw Error('移行前データを保存できませんでした。');
+ await refresh();setMessage('移行前のデータを保存しました。');
 }
 async function createVisit(){
  if(!active)throw new Error('お客様を選択してください。');
@@ -347,6 +362,7 @@ el('reload-btn').addEventListener('click',()=>run(el('reload-btn'),refresh));
 el('new-mode').addEventListener('change',updateRegistrationMode);updateRegistrationMode();
 el('new-save').addEventListener('click',()=>run(el('new-save'),createCustomer));
 el('edit-save').addEventListener('click',()=>run(el('edit-save'),updateCustomer));
+el('historical-save').addEventListener('click',()=>run(el('historical-save'),saveHistoricalData));
 el('main-memo-save').addEventListener('click',()=>run(el('main-memo-save'),async()=>{
  if(!active)throw new Error('お客様を選択してください。');
  const note=el('edit-note').value.trim();
