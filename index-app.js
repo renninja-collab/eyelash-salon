@@ -1,0 +1,231 @@
+
+'use strict';
+const SUPABASE_URL='https://jpiyjtwdnqgfjdvmvxgq.supabase.co';
+const SUPABASE_KEY='sb_publishable_0WJdc3bQYjImcdamMrF4aw_T-bOzFAk';
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const jstToday=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+const [jy,jm,jd]=jstToday.split('-').map(Number);const today=new Date(jy,jm-1,jd);
+const maxDay=new Date(jy,jm-1,jd+90);
+let view=new Date(today.getFullYear(),today.getMonth(),1);
+let openDays=new Set(), menus=[], selectedDay='', selectedTime='', loading=false, slotRequest=0;
+let bookingAccepting=false, bookingPolicyVersion=null, bookingPolicyReady=false;
+const policySectionIds=['booking','cancellation','payment','treatment'];
+function jstDay(d){return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;}
+async function api(path,opts={}){
+ const res=await fetch(`${SUPABASE_URL}/rest/v1/${path}`,{
+   method:opts.method||'GET',headers:{apikey:SUPABASE_KEY,...(opts.body?{'Content-Type':'application/json'}:{})},
+   ...(opts.body?{body:JSON.stringify(opts.body)}:{})
+ });
+ const raw=await res.text();let data=null;
+ try{data=raw?JSON.parse(raw):null;}catch{data=raw;}
+ if(!res.ok)throw new Error(typeof data?.message==='string'?data.message:'通信に失敗しました。');
+ return data;
+}
+async function getAccepting() {
+ try {
+  const rows = await api('salon_booking_control?select=accepting');
+  bookingAccepting = !!rows?.[0]?.accepting;
+  $('submit-btn').disabled = !bookingAccepting || !bookingPolicyReady;
+  $('reception-state').textContent = bookingAccepting
+   ? 'ご予約申請を受け付けています。'
+   : '現在、予約申請の受付は停止しています。空き枠はご確認いただけます。';
+ } catch (error) {
+  bookingAccepting=false;
+  $('submit-btn').disabled=true;
+  $('reception-state').textContent='受付状況の読み込みに失敗したため、申請を停止しています。';
+  console.error(error);
+ }
+}
+async function getPolicy() {
+ try {
+  const rows=await api('salon_booking_policy?select=version,sections,is_published');
+  const published=rows?.[0];
+  const area=$('booking-policy-area'),holder=$('booking-policy-sections');
+  holder.replaceChildren();
+  bookingPolicyReady=false;
+  bookingPolicyVersion=null;
+  if(!published?.is_published || !Array.isArray(published.sections)
+     || published.sections.length!==4
+     || published.sections.some((part,i)=>part.id!==policySectionIds[i]||!part.title||!part.body)){
+    area.classList.add('hidden');
+    $('submit-btn').disabled=true;
+    $('reception-state').textContent='注意事項を準備中のため、予約申請を停止しています。';
+    return;
+  }
+  for(const section of published.sections){
+    const card=document.createElement('div');
+    card.style.cssText='padding:15px 0;border-top:1px solid var(--line)';
+    const heading=document.createElement('h3');
+    heading.textContent='【'+section.title+'】';
+    heading.style.cssText='font-size:16px;margin:0 0 12px;font-weight:700';
+    const body=document.createElement('div');
+    body.textContent=section.body;
+    body.style.cssText='font-size:14px;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:14px';
+    const consent=document.createElement('div');consent.className='consent';
+    consent.style.cssText='background:#f7f1eb;border-radius:10px;padding:12px';
+    const checkbox=document.createElement('input');
+    checkbox.type='checkbox';checkbox.id='policy-check-'+section.id;checkbox.required=true;
+    checkbox.name='policy-agreement-'+section.id;
+    const label=document.createElement('label');label.htmlFor=checkbox.id;
+    label.textContent='「'+section.title+'」の内容を確認し、同意します（必須）';
+    consent.append(checkbox,label);
+    card.append(heading,body,consent);holder.append(card);
+  }
+  bookingPolicyVersion=published.version;
+  bookingPolicyReady=true;
+  area.classList.remove('hidden');
+  $('submit-btn').disabled=!bookingAccepting||!bookingPolicyReady;
+ } catch(error) {
+  bookingPolicyReady=false;
+  bookingPolicyVersion=null;
+  bookingAccepting=false;
+  $('submit-btn').disabled=true;
+  $('reception-state').textContent='注意事項を読み込めないため、申請を停止しています。';
+  console.error(error);
+ }
+}
+const weekend=day=>!!day&&[0,6].includes(new Date(day+'T12:00:00+09:00').getUTCDay());
+const bookingPrice=(m,day)=>Number(m?.price_yen||0)+(weekend(day)?500:0);
+function updateMenuPrices(){
+ const sel=$('menu');
+ for(const option of sel.options){const m=menus.find(x=>x.name===option.value);if(m)option.textContent=m.name+'｜'+bookingPrice(m,selectedDay).toLocaleString()+'円';}
+ const m=menus.find(x=>x.name===sel.value);
+ $('menu-note').textContent=!selectedDay?'平日料金を表示しています。土日は全メニュー＋500円です。':(weekend(selectedDay)?'土日料金（＋500円）':'平日料金')+(m?'：'+bookingPrice(m,selectedDay).toLocaleString()+'円（所要時間 '+m.duration_minutes+'分）':'');
+}
+async function getMenus(){
+ try {menus=await api('salon_menus?select=name,price_yen,duration_minutes&is_active=eq.true&order=display_order.asc');
+ const menu=$('menu');menu.replaceChildren();
+ const placeholder=new Option('メニューを選択してください','');menu.append(placeholder);
+ for(const m of menus){menu.append(new Option(`${m.name}｜${Number(m.price_yen).toLocaleString()}円`,m.name));}updateMenuPrices();
+ }catch(e){$('menu').innerHTML='<option value="">メニューを読み込めませんでした</option>';console.error(e);}
+}
+async function getOpenDays(){
+ try {const rows=await api('salon_open_days?select=day&is_open=eq.true');openDays=new Set(rows.map(x=>x.day));render();}
+ catch(e){console.error(e);$('slots').textContent='営業日を読み込めませんでした。';}
+}
+function render(){
+ $('month').textContent=`${view.getFullYear()}年 ${view.getMonth()+1}月`;
+ const root=$('days');root.replaceChildren();
+ const offset=(new Date(view.getFullYear(),view.getMonth(),1).getDay()+6)%7;
+ for(let i=0;i<offset;i++)root.append(document.createElement('span'));
+ const count=new Date(view.getFullYear(),view.getMonth()+1,0).getDate();
+ for(let n=1;n<=count;n++){
+  const d=new Date(view.getFullYear(),view.getMonth(),n),day=jstDay(d);
+  const b=document.createElement('button');b.type='button';b.className='day'+(selectedDay===day?' selected':'');
+  b.disabled=d<=today||d>maxDay||!openDays.has(day);b.innerHTML=`<span>${n}</span><small>${openDays.has(day)?(weekend(day)?'○ +500':'○'):'・'}</small>`;
+  b.addEventListener('click',()=>pickDay(day));root.append(b);
+ }
+ $('prev').disabled=loading||(view.getFullYear()===today.getFullYear()&&view.getMonth()===today.getMonth());
+ $('next').disabled=loading||(view.getFullYear()===maxDay.getFullYear()&&view.getMonth()===maxDay.getMonth());
+}
+function resetSelection(){slotRequest++;selectedDay='';selectedTime='';updateMenuPrices();$('request-panel').classList.add('hidden');$('slots').textContent='日付を選んでください。';}
+async function pickDay(day){if(loading)return;selectedDay=day;selectedTime='';updateMenuPrices();$('request-panel').classList.add('hidden');render();await loadSlots();}
+async function loadSlots(){
+ if(!selectedDay)return;
+ const day=selectedDay,request=++slotRequest,menu=$('menu').value,root=$('slots');root.className='muted';root.textContent='空き時間を読み込んでいます...';
+ if(!menu){root.textContent='先にメニューを選択してください。';return;}
+ try{
+ const rows=await api('rpc/salon_available_slots',{method:'POST',body:{p_day:day,p_menu_name:menu}});
+ if(request!==slotRequest||day!==selectedDay||menu!==$('menu').value)return;
+ const times=rows.map(x=>x.slot_time);root.replaceChildren();
+ if(!times.length){root.textContent='この日は現在空き枠がありません。';return;}
+ root.className='slot-grid';
+ for(const t of times){const b=document.createElement('button');b.type='button';b.className='slot';b.textContent=t;b.addEventListener('click',()=>pickTime(t));root.append(b);}
+ }catch(e){if(request!==slotRequest)return;root.className='status error';root.textContent=e.message;}
+}
+function pickTime(t){if(loading)return;selectedTime=t;
+ for(const b of $('slots').querySelectorAll('button'))b.classList.toggle('selected',b.textContent===t);
+ const item=menus.find(x=>x.name===$('menu').value);
+ $('summary').textContent=`${selectedDay.replaceAll('-','/')} ${t}開始 ｜ ${item?.name||''} ｜ ${bookingPrice(item,selectedDay).toLocaleString()}円${weekend(selectedDay)?'（土日＋500円含む）':''}`;
+ $('booking-form').classList.remove('hidden');$('request-panel').classList.remove('hidden');$('result').classList.add('hidden');$('request-panel').scrollIntoView({behavior:'smooth',block:'start'});
+}
+$('prev').addEventListener('click',()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);resetSelection();render();});
+$('next').addEventListener('click',()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);resetSelection();render();});
+$('menu').addEventListener('change',()=>{selectedTime='';updateMenuPrices();$('request-panel').classList.add('hidden');if(selectedDay)loadSlots();});
+function updateAcquisitionFields(){
+ const first=$('visit-type').value==='first', source=$('acquisition-source'), other=$('acquisition-other');
+ $('acquisition-field').classList.toggle('hidden',!first);
+ source.disabled=!first;source.required=first;
+ if(!first)source.value='';
+ const showOther=first&&source.value==='その他';
+ $('acquisition-other-field').classList.toggle('hidden',!showOther);
+ other.disabled=!showOther;other.required=showOther;
+ if(!showOther)other.value='';
+}
+$('visit-type').addEventListener('change',updateAcquisitionFields);
+$('acquisition-source').addEventListener('change',updateAcquisitionFields);
+updateAcquisitionFields();
+function updateContactFields() {
+ const choice=$('instagram-availability').value;
+ const withInstagram=choice==='yes', withoutInstagram=choice==='no';
+ $('insta-field').classList.toggle('hidden',!withInstagram);
+ $('instagram-id').required=withInstagram;
+ $('contact-email').required=true;
+ $('email-label').textContent='メールアドレス（必須）';
+ $('contact-hint').textContent=withInstagram
+   ? 'Instagram IDを入力してください。ご連絡はメールで行います。'
+   : 'Instagramの有無にかかわらず、ご連絡はメールで行います。';
+}
+$('instagram-availability').addEventListener('change',updateContactFields);
+updateContactFields();
+$('booking-form').addEventListener('submit',async e=>{
+ e.preventDefault();if(loading||!selectedDay||!selectedTime)return;
+ if (!bookingAccepting || !bookingPolicyReady) {
+   const notice = $('result');
+   notice.className = 'status error';
+   notice.textContent = '現在、予約申請の受付は停止しています。';
+   return;
+ }
+ const chosen=menus.find(x=>x.name===$('menu').value);
+ const visitType=$('visit-type').value;
+ if (visitType!=='first' && visitType!=='repeat') {
+   $('visit-type').focus();
+   alert('初回か再来を選択してください。');
+   return;
+ }
+ const acquisitionSource=visitType==='first'?$('acquisition-source').value:'';
+ const acquisitionOther=acquisitionSource==='その他'?$('acquisition-other').value.trim():'';
+ if(visitType==='first'&&!['Instagram','Threads','紹介','インターネット','その他'].includes(acquisitionSource)){
+   alert('当サロンを知ったきっかけを選択してください。');$('acquisition-source').focus();return;
+ }
+ if(acquisitionSource==='その他'&&!acquisitionOther){alert('その他の内容をご入力ください。');$('acquisition-other').focus();return;}
+ const instagramChoice=$('instagram-availability').value;
+ if (instagramChoice!=='yes' && instagramChoice!=='no') {
+   $('instagram-availability').focus();return;
+ }
+ const hasInstagram=instagramChoice==='yes';
+ const kana=$('customer-kana').value.trim();
+ if (!/^[ァ-ヶー・　 ]{2,100}$/.test(kana)) {
+   alert('フリガナは全角カタカナで入力してください。');$('customer-kana').focus();return;
+ }
+ if(!bookingPolicyReady||bookingPolicyVersion===null){
+   alert('注意事項を読み込めません。ページを再読み込みしてください。');return;
+ }
+ const agreed=id=>$('policy-check-'+id)?.checked===true;
+ if(!policySectionIds.every(agreed)){
+   alert('4つの注意事項をすべて確認してチェックを入れてください。');return;
+ }
+ const data={p_day:selectedDay,p_time:selectedTime,p_menu_name:chosen?.name,
+  p_customer_name:$('customer-name').value.trim(),p_customer_name_kana:kana,
+  p_policy_version:bookingPolicyVersion,
+  p_agree_booking:agreed('booking'),p_agree_cancellation:agreed('cancellation'),
+  p_agree_payment:agreed('payment'),p_agree_treatment:agreed('treatment'),
+  p_phone:$('phone').value.trim(),
+  p_visit_type:visitType,
+  p_acquisition_source:acquisitionSource||null,p_acquisition_other:acquisitionOther||null,
+  p_instagram_available:hasInstagram,
+  p_instagram_id:hasInstagram?$('instagram-id').value.trim():'',
+  p_email:$('contact-email').value.trim(),
+  p_off_choice:$('off').value,p_notes:$('notes').value.trim()};
+ if(!chosen)return;
+ if(!confirm(`【予約申請の確認】\n${selectedDay} ${selectedTime}\n${chosen.name}\n料金：${bookingPrice(chosen,selectedDay).toLocaleString()}円${weekend(selectedDay)?'（土日＋500円含む）':''}\n${data.p_customer_name}様\nご来店区分：${visitType==='first'?'初回':'再来'}\n※予約確定ではありません。\n\nこの内容で申請しますか？`))return;
+ const result=$('result');result.className='status';result.textContent='申請中...';
+ const btn=$('submit-btn');loading=true;btn.disabled=true;$('menu').disabled=true;$('prev').disabled=true;$('next').disabled=true;
+ try{const number=await api('rpc/salon_submit_booking_v7',{method:'POST',body:data});
+  result.className='status success';result.textContent=`予約申請を受け付けました。\n受付番号：${number}\n\n現在は仮受付です。サロンからの連絡をお待ちください。\n確定メールが届くまでは、ご予約は確定しておりません。`;
+  $('booking-form').classList.add('hidden');selectedTime='';loadSlots().catch(console.error);
+ }catch(err){result.className='status error';result.textContent=`申請できませんでした：${err.message}\n空き枠を再確認してください。`;}
+ finally{loading=false;$('menu').disabled=false;btn.disabled=!bookingAccepting||!bookingPolicyReady;render();}
+});
+(async()=>{await Promise.all([getMenus(),getOpenDays(),getAccepting(),getPolicy()]);render();})();
