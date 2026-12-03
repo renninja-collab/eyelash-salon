@@ -27,6 +27,7 @@ a{color:#7e5f4c}details>summary{font-weight:600;cursor:pointer}p{margin:7px 0}
 .account-footer details{margin:8px auto;max-width:100%}.account-footer details[open]{text-align:left}.account-footer details[open]>summary{margin-bottom:8px}
 input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;width:100%;-webkit-appearance:none;appearance:none}
 
+.booking-state-line{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.booking-state-chip{font-size:12px;border-radius:6px;padding:3px 7px;background:#eee8e1;color:#68584d}.booking-state-chip[data-state=done]{background:#e6f0e5;color:#36634a}.booking-state-chip[data-state=todo]{background:#fbefd8;color:#866026}button.danger{background:#a96158}.entry details{border-top:1px solid var(--line);padding:10px 0 2px}.entry details>summary{font-size:14px}.entry details button{margin:5px 0}.entry .row{flex-wrap:wrap}.entry .row>*{min-width:110px}
 </style></head><body><main>
 <header><div class="muted">EYELASH SALON · ADMIN</div><h1>予約カレンダー</h1>
 <a href="./admin-bookings.html">予約管理</a>　·　<a href="./customers.html">お客様管理</a></header>
@@ -42,7 +43,7 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;w
 <h2 style="margin-top:20px">この日のご予約と引継ぎメモ</h2>
 <div id="day-summary" class="status">読み込み中...</div>
 <div id="day-list"></div>
-<p class="muted">メインメモと前回施術時の「施術メモ」は、お客様が台帳に紐付けられている場合に表示されます。日時変更やキャンセルは予約管理ページで行えます。</p>
+<p class="muted">メインメモと前回施術時の「施術メモ」は、お客様が台帳に紐付けられている場合に表示されます。来店完了・施術メモ・入金記録はこのページで操作できます。日時変更やキャンセルは予約管理ページで行えます。</p>
 </section>
 <details class="fold" id="manual-booking-fold"><summary>予約登録</summary><div class="fold-body"><section class="panel">
 
@@ -79,13 +80,13 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;w
 <button id="finalize" class="secondary" type="button">未採番の顧客に番号を付ける</button>
 </section></div>
 <div id="message" class="status hidden" role="status"></div>
-</main><script>
+</main><script src="./admin-extra.js?v=20261203-daily1"></script><script src="./admin-customer-tools.js?v=20261203-daily1"></script><script>
 'use strict';
 const URLBASE='https://jpiyjtwdnqgfjdvmvxgq.supabase.co',PUBLIC_KEY='sb_publishable_0WJdc3bQYjImcdamMrF4aw_T-bOzFAk',SESSION_KEY='eyelash-salon-admin-session-v1';
 const el=id=>document.getElementById(id);
 let session=null, customers=[],menus=[],selectedCustomerId=null,priceOverridden=false;
 const todayJst=()=>new Date(Date.now()+9*3600000).toISOString().slice(0,10);
-const showMessage=(s,err=false)=>{el('message').className='status '+(err?'error':'success');el('message').textContent=s;};
+const showMessage=(s,err=false)=>{el('message').className='status '+(err===true||err==='error'?'error':'success');el('message').textContent=s;};
 const cleanMessage=()=>el('message').className='hidden';
 function dateText(value){
  return value?new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(value)):'不明';
@@ -121,6 +122,7 @@ async function api(path,opt={}){
 function run(btn,task){if(btn.disabled)return;btn.disabled=true;cleanMessage();Promise.resolve().then(task).catch(e=>{
  showMessage(e.message,true);console.error(e);
 }).finally(()=>{btn.disabled=false;});}
+function runAction(btn,task){return run(btn,task);}
 const text=(tag,s)=>{const e=document.createElement(tag);e.textContent=String(s??'');return e;};
 function fillField(id,value){el(id).value=value||'';}
 function dateMove(delta){
@@ -129,10 +131,15 @@ function dateMove(delta){
  el('day').value=new Date(d.getTime()+9*3600000).toISOString().slice(0,10);
  loadDay().catch(e=>showMessage(e.message,true));
 }
+let dailyLoadId=0;
 async function loadDay(){
+ const request=++dailyLoadId;
  const day=el('day').value;
  if(!day)return;
  const rows=await api('rpc/salon_admin_day_schedule',{method:'POST',body:{p_day:day}});
+ let payments=new Map(),paymentKnown=true;
+ try{payments=await bookingPaymentMap(rows.map(x=>x.booking_id));}catch(e){paymentKnown=false;}
+ if(request!==dailyLoadId||el('day').value!==day)return;
  el('day-summary').textContent=day+'　予約 '+rows.length+'件'
    +'（仮受付 '+rows.filter(x=>x.status==='pending').length+'件、承認済み '+rows.filter(x=>x.status==='confirmed').length+'件）';
  const list=el('day-list');list.replaceChildren();
@@ -145,6 +152,8 @@ async function loadDay(){
     :x.visit_type==='repeat'?'リピーター（手入力）':'新規（手入力）';
   box.append(text('p',(x.booking_number||'')+'　'+type+' ／ '+x.menu_name+' ／ '+Number(x.price_yen).toLocaleString()+'円 ／ '
     +(x.status==='pending'?'仮受付':x.status==='confirmed'?'承認済み':x.status)));
+  const b={...x,id:x.booking_id};
+  const updatePayment=bookingStateLine(box,b,payments.get(String(b.id)),paymentKnown);
   const num=x.customer_id?(x.customer_number?'No.'+x.customer_number:'顧客紐付け済・採番待ち'):'顧客台帳の紐付け待ち';
   box.append(text('p',num+' ／ '+(x.visit_type==='first'?'初回':x.visit_type==='repeat'?'再来':'区分未登録')));
   if(x.previous_visit_at)box.append(text('p','前回施術：'+stampText(x.previous_visit_at)));
@@ -156,16 +165,18 @@ async function loadDay(){
     +'\n記入：'+stampText(x.next_note_written_at)+' ／ 施術：'+(x.next_note_visit_at?stampText(x.next_note_visit_at):'移行前の記録'));
    memo.className='memo followup';box.insertBefore(memo,heading.nextSibling);
   }
-  if(!x.customer_id)box.append(text('p','引継ぎメモを表示するには、予約管理画面で既存顧客に紐付けてください。'));
+  if(!x.customer_id)box.append(text('p',x.visit_type==='first'?'新規のお客様は来店完了時にカルテが作成されます。':'既存のお客様は下の来店管理でカルテを選択してください。'));
   const links=text('div','');
-  const a=document.createElement('a');a.href='./admin-bookings.html';a.textContent='予約を編集';links.append(a);
+  const a=document.createElement('a');a.href='./admin-bookings.html?booking='+encodeURIComponent(x.booking_id)+'#booking-panel';a.textContent='予約を編集';links.append(a);
   if(x.customer_id){
    links.append(text('span','　／　'));
    const b=document.createElement('a');
    b.href='./customers.html?customer='+encodeURIComponent(x.customer_id);
    b.textContent='顧客メモを編集';links.append(b);
   }
-  box.append(links);list.append(box);
+  box.append(links);
+  if(x.status==='confirmed'){bookingCustomerTools(box,b,{refresh:async()=>{await loadCustomers();await loadDay();}});addBookingPaymentTools(box,b,{onPayment:updatePayment,defaultPaidDate:day});}
+  list.append(box);
  }
 }
 async function loadCustomers(){
