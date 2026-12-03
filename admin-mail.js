@@ -37,7 +37,7 @@ function salonMailInit(){
   button.addEventListener('click',()=>runAction(button,async()=>{
    const enabled=document.getElementById('mail-enabled').checked;
    for(const id of ['mail-confirm-body','mail-remind-body']){const value=document.getElementById(id).value;for(const key of ['お名前','予約内容',...(id==='mail-confirm-body'?['住所','駐車場写真']:[])])if(!value.includes('{{'+key+'}}'))throw new Error('自動入力用の {{'+key+'}} を本文に残してください。');}
-   if(enabled&&!confirm('メール送信元の認証、配信サービスのAPIキー、テスト受信を確認しましたか？\n\n有効化するとWeb予約が承認された際の確定メールと、前日リマインドが自動送信されます。未確認ならキャンセルしてください。'))return;
+   if(enabled&&!confirm('メール送信元の認証、配信サービスのAPIキー、テスト受信を確認しましたか？\n\n有効化するとWeb予約の承認時と口頭・DM・電話の新規・リピーター予約の登録時に確定メールを送信し、予約前日にリマインドを送信します。他社サイト予約は送信対象外です。未確認ならキャンセルしてください。'))return;
    await api('rpc/salon_admin_save_mail_settings',{method:'POST',body:{
     p_confirmation_subject:document.getElementById('mail-confirm-subject').value.trim(),
     p_confirmation_body:document.getElementById('mail-confirm-body').value.trim(),
