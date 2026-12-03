@@ -28,6 +28,7 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;w
 .week-grid .wt{font-size:10px;display:flex;align-items:center;justify-content:center;background:#fff;font-variant-numeric:tabular-nums}
 .week-grid .wc{min-height:30px;min-width:0;border:0;border-radius:0;padding:0;background:#fff;color:#fff;font-size:10px;touch-action:manipulation;outline-offset:-2px}.week-grid .wc.free{background:#ee7975}.week-grid .wc.confirmed{background:#7796b1}.week-grid .wc.pending{background:#e7b56d;color:#634415}.week-grid .wc.past{background:#eeeae6;color:#776c63}.week-grid .wc:disabled{opacity:1;cursor:default}.week-grid .wc.anchor{outline:3px solid #56352d;z-index:1}.week-grid .wc:focus-visible{outline:2px solid #493b33}.week-mode{display:flex;gap:5px;flex-wrap:wrap}.week-mode button{flex:1;padding:7px 6px;font-size:12px;background:#eee5df;color:var(--ink)}.week-mode button[aria-pressed=true]{background:var(--accent);color:#fff}
 #weekly-editor{padding:10px}.week-foot{display:flex;gap:8px;margin-top:10px}.week-foot>*{flex:1}.week-foot button{padding:8px;font-size:12px}.week-caption{font-size:11px;color:var(--muted);margin:6px 0}.week-day-count{font-size:10px;color:var(--muted);font-weight:400}
+.booking-state-line{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.booking-state-chip{font-size:12px;border-radius:6px;padding:3px 7px;background:#eee8e1;color:#68584d}.booking-state-chip[data-state=done]{background:#e6f0e5;color:#36634a}.booking-state-chip[data-state=todo]{background:#fbefd8;color:#866026}#booking-pages[hidden]{display:none!important}
 </style>
 </head>
 <body><main>
@@ -110,9 +111,9 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;w
 <section class="panel" id="booking-panel">
 <h2>予約申請の確認</h2>
 <p class="muted">このサイトからの予約は「仮受付」で入り、承認すると確定します。メール送信の設定が有効であれば、お客様へ確定メールを自動送信します。無効の場合は手動で連絡してください。口頭・DM・電話の予約は新規／リピーターの区分に応じて送信され、他社サイト予約と日時変更は個別連絡です。</p>
-<div class="row" style="margin:12px 0"><div><label for="booking-filter">表示</label><select id="booking-filter"><option value="pending">仮受付のみ</option><option value="all">すべて（最新100件）</option></select></div><div style="align-self:end"><button class="secondary" id="reload-bookings" style="width:100%">予約一覧を更新</button></div></div>
+<div class="row" style="margin:12px 0"><div><label for="booking-filter">表示</label><select id="booking-filter"><option value="pending">仮受付のみ</option><option value="today">今日の予約</option><option value="future">今後の予約（明日以降）</option><option value="past">過去の予約（昨日以前）</option><option value="unmarked">来店未処理（開始時刻経過）</option><option value="all">すべて</option></select></div><div style="align-self:end"><button class="secondary" id="reload-bookings" style="width:100%">予約一覧を更新</button></div></div>
 <div class="status" style="margin:12px 0"><strong>予約申請のテスト受付：</strong><span id="booking-switch-state">確認中...</span><p class="muted">テスト用として一時的にONにできます。URLを知っている人は誰でも予約申請できるため、テスト終了後は必ずOFFにしてください。ご連絡先は fuka.eyelash.nagoya@gmail.com に設定済みです。</p><button id="booking-toggle" class="secondary" type="button">受付状態を変更</button></div>
-<div id="booking-list" class="muted" aria-live="polite">予約一覧を読み込みます。</div>
+<p id="booking-list-note" class="muted"></p><div id="booking-list" class="muted" aria-live="polite">予約一覧を読み込みます。</div><div class="row" id="booking-pages" style="margin-top:10px" hidden><button type="button" id="booking-prev" class="secondary">前の100件</button><button type="button" id="booking-next" class="secondary">次の100件</button></div>
 </section>
 
 
@@ -199,10 +200,10 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;w
 <div id="message" class="status hidden" role="status" aria-live="polite"></div>
 <div class="footer">管理者だけが変更できるよう、Supabase側のアクセス制限を使用しています。</div>
 </main>
-<script src="./admin-extra.js"></script>
+<script src="./admin-extra.js?v=20261203-daily1"></script>
 <script src="./admin-policy.js"></script>
 <script src="./admin-mail.js?v=20261203-mail3"></script>
-<script src="./admin-customer-tools.js"></script>
+<script src="./admin-customer-tools.js?v=20261203-daily1"></script>
 <script>
 'use strict';
 // このキーは公開用（publishable）。secret / service_role キーは絶対に書かないでください。
@@ -606,15 +607,39 @@ function bookingField(container, label, value) {
   const text=document.createElement('span');text.textContent=String(value ?? '');
   line.append(title,text);container.append(line);
 }
+let bookingPage=0,bookingLoadId=0;
+const linkedBooking=new URLSearchParams(location.search).get('booking');
+if(linkedBooking&&/^\d+$/.test(linkedBooking)){
+ $('booking-filter').append(new Option('指定の予約','linked'));$('booking-filter').value='linked';
+}
+function bookingListQuery(filter,page,now=new Date()){
+ const today=new Date(now.getTime()+9*3600000).toISOString().slice(0,10);
+ const tomorrow=new Date(Date.parse(today+'T00:00:00Z')+86400000).toISOString().slice(0,10);
+ const lo=encodeURIComponent(today+'T00:00:00+09:00'),hi=encodeURIComponent(tomorrow+'T00:00:00+09:00');
+ let q='';let order='start_at.asc,id.asc';
+ if(filter==='pending')q='&status=eq.pending';
+ else if(filter==='today')q='&start_at=gte.'+lo+'&start_at=lt.'+hi;
+ else if(filter==='future')q='&start_at=gte.'+hi+'&status=in.(pending,confirmed)';
+ else if(filter==='past'){q='&start_at=lt.'+lo;order='start_at.desc,id.desc';}
+ else if(filter==='unmarked')q='&status=eq.confirmed&attendance_status=eq.unmarked&start_at=lte.'+encodeURIComponent(now.toISOString());
+ else if(filter==='linked')q='&id=eq.'+encodeURIComponent(linkedBooking);
+ return q+'&order='+order+'&limit=101&offset='+page*100;
+}
 async function loadBookings() {
+  const request=++bookingLoadId,filter=$('booking-filter').value;
+  $('booking-prev').disabled=true;$('booking-next').disabled=true;
   const list=$('booking-list');
   list.replaceChildren();list.textContent='読み込み中...';
   try {
     const rows=await api(
-      'salon_bookings?select=id,booking_number,booking_source,customer_id,customer_name,customer_name_kana,attendance_status,visit_type,acquisition_source,acquisition_other,phone,contact_method,email,instagram_id,menu_name,price_yen,off_choice,start_at,end_at,status,customer_notes,admin_notes,created_at&order=created_at.desc&limit=100'
+      'salon_bookings?select=id,booking_number,booking_source,customer_id,customer_name,customer_name_kana,attendance_status,visit_type,acquisition_source,acquisition_other,phone,contact_method,email,instagram_id,menu_name,price_yen,off_choice,start_at,end_at,status,customer_notes,admin_notes,created_at'+bookingListQuery(filter,bookingPage)
     );
-    const showing=$('booking-filter').value==='pending'
-      ? rows.filter(x=>x.status==='pending') : rows;
+    const showing=rows.slice(0,100);let payments=new Map(),paymentKnown=true;
+    try{payments=await bookingPaymentMap(showing.map(b=>b.id));}catch(e){paymentKnown=false;}
+    if(request!==bookingLoadId)return;
+    $('booking-list-note').textContent=(filter==='past'?'施術日時の新しい順':'施術日時の早い順')+' ／ '+(showing.length?(bookingPage*100+1)+'〜'+(bookingPage*100+showing.length)+'件目':'0件');
+    $('booking-pages').hidden=bookingPage===0&&rows.length<=100;
+    $('booking-prev').disabled=bookingPage===0;$('booking-next').disabled=rows.length<=100;
     list.replaceChildren();
     if (!showing.length) {list.textContent='現在、該当する予約申請はありません。';return;}
     for (const b of showing) {
@@ -623,6 +648,7 @@ async function loadBookings() {
       const title=document.createElement('strong');
       title.textContent=`${b.booking_number || '受付番号発行中'}  /  ${statusText[b.status] || b.status}`;
       card.append(title);
+      const updatePayment=bookingStateLine(card,b,payments.get(String(b.id)),paymentKnown);
       bookingField(card,'日時',`${bookingDate(b.start_at)} 〜 ${bookingDate(b.end_at)}`);
       bookingField(card,'メニュー',`${b.menu_name}（${Number(b.price_yen).toLocaleString()}円）`);
       bookingField(card,'予約経路',({web:'この予約サイト',verbal:'口頭・DM・電話',other_site:'他社サイト'})[b.booking_source] || '未登録');
@@ -971,11 +997,12 @@ if (b.status === 'pending' || b.status === 'confirmed') {
       });
       card.append(historyPanel);
 
-      if (typeof addBookingTools === 'function') addBookingTools(card, b);
+      if (typeof addBookingTools === 'function') addBookingTools(card, b,{onPayment:updatePayment,defaultPaidDate:new Date(new Date(b.start_at).getTime()+9*3600000).toISOString().slice(0,10)});
       if (typeof bookingCustomerTools === 'function') bookingCustomerTools(card, b);
       list.append(card);
     }
   } catch(e) {
+    if(request!==bookingLoadId)return;
     list.textContent='予約一覧を取得できません：'+e.message;
     console.error(e);
   }
@@ -999,7 +1026,9 @@ $('booking-toggle').addEventListener('click',()=>runAction($('booking-toggle'),a
   showMessage(next?'テスト受付をONにしました。':'テスト受付をOFFにしました。','success');
 }));
 
-$('booking-filter').addEventListener('change',loadBookings);
+$('booking-filter').addEventListener('change',()=>{bookingPage=0;loadBookings();});
+$('booking-prev').addEventListener('click',()=>{if(bookingPage>0){bookingPage--;loadBookings();}});
+$('booking-next').addEventListener('click',()=>{bookingPage++;loadBookings();});
 $('reload-bookings').addEventListener('click',()=>runAction($('reload-bookings'),loadBookings));
 
 
