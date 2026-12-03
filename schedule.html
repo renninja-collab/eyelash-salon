@@ -62,7 +62,7 @@ input[aria-invalid=true]{border-color:#a4473c;outline:1px solid #a4473c}
 <label for="customer-name">お名前（名前で検索・新規入力）</label><input id="customer-name" maxlength="80" placeholder="名前の一部でも検索できます" autocomplete="off"><div id="customer-candidates" class="hidden" aria-live="polite"></div><button id="clear-customer" type="button" class="secondary hidden" style="width:100%;margin-top:6px">カルテの選択を解除</button>
 <label for="customer-kana">フリガナ（わかる場合）</label><input id="customer-kana" maxlength="100" placeholder="例：ヤマダ ハナコ">
 <label for="customer-phone">電話番号（わかる場合）</label><input id="customer-phone" type="tel" maxlength="20">
-<label for="customer-email" id="customer-email-label">メールアドレス（新規・リピーターは必須）</label><input id="customer-email" type="email" maxlength="254" autocomplete="email" required>
+<label for="customer-email" id="customer-email-label">メールアドレス（任意）</label><input id="customer-email" type="email" maxlength="254" autocomplete="email"><p class="muted">未入力でも予約できます。メールがない場合は自動送信されません。</p>
 <label for="customer-instagram">Instagram ID（わかる場合）</label><input id="customer-instagram" maxlength="30">
 <div class="row">
 <div><label for="manual-day">施術日</label><input id="manual-day" type="date"></div>
@@ -72,7 +72,7 @@ input[aria-invalid=true]{border-color:#a4473c;outline:1px solid #a4473c}
 <label for="note">予約に関するメモ（任意）</label><textarea id="note" maxlength="500" placeholder="例：別の予約アプリから受付"></textarea>
 <button id="save" type="button" style="width:100%;margin-top:12px">カレンダーに予約を登録</button>
 <div id="manual-booking-feedback" class="status hidden" role="status" aria-live="polite"></div>
-<p class="muted">登録後は予約確定状態になり、時間枠が埋まります。メール通知は「新規・リピーター＝確定＋前日」「他社サイト＝送信なし」です。現在の自動メール設定がOFFなら送信されません。</p>
+<p class="muted">登録後は予約確定状態になり、時間枠が埋まります。メール通知は「新規・リピーター＝確定＋前日」「他社サイト＝送信なし」です。メールアドレスが未入力の場合、または自動メール設定がOFFの場合は送信されません。</p>
 </section></div></details>
 <section class="panel">
 <h2>新規顧客の番号を施術順に確定</h2>
@@ -231,16 +231,15 @@ el('customer-name').addEventListener('input',searchName);
 el('clear-customer').addEventListener('click',()=>clearCustomerSelection());
 function updateManualCategory(){
  const category=el('source').value;
- const needsEmail=category!=='other_site';
  const numberInput=el('customer-number');
  if(category==='new'&&(selectedCustomerId!==null||numberInput.value.trim()!=='')){clearCustomerSelection();}
- el('customer-email').required=needsEmail;
- el('customer-email-label').textContent=needsEmail?'メールアドレス（必須）':'メールアドレス（任意）';
+ el('customer-email').required=false;
+ el('customer-email-label').textContent='メールアドレス（任意）';
  el('mail-rule').textContent=category==='new'
   ? '新規：予約確定メール＋前日確認メール'
   :category==='repeat'?'リピーター：予約確定メール＋前日確認メール'
    :'他社サイト：メールの自動送信なし';
- el('mail-rule').textContent+='（メール機能がOFFの場合は送信されません）';
+ if(category!=='other_site')el('mail-rule').textContent+='（メールアドレスが入力され、メール機能がONの場合のみ）';
 }
 function manualWeekend(day){return !!day&&[0,6].includes(new Date(day+'T12:00:00+09:00').getUTCDay());}
 function manualPrice(m,day){return Number(m?.price_yen||0)+(manualWeekend(day)?500:0);}
@@ -272,16 +271,15 @@ async function createBooking(){
  const rawPrice=el('manual-final-price').value,finalPrice=Number(rawPrice);
  if(rawPrice===''||!Number.isInteger(finalPrice)||finalPrice<0||finalPrice>1000000)throw new Error('施術料金は0〜100万円の整数で入力してください。');
  const mail=el('customer-email').value.trim();
- if(category!=='other_site'&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)){
+ if(mail&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)){
   el('customer-email').setAttribute('aria-invalid','true');
-  throw new Error(mail?'メールアドレスの形式を確認してください。':'メールアドレスが未入力です。新規・リピーターの確定・前日メールの送信先を入力してください。');
+  throw new Error('メールアドレスの形式を確認してください。');
  }
- if(category==='other_site'&&mail&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail))throw new Error('メールアドレスの形式を確認してください。');
  const customer=existing?.name||el('customer-name').value.trim();
- const delivery=category==='other_site'?'メールなし':'確定メール・前日メール';
+ const delivery=category==='other_site'?'送信なし（他社サイト）':!mail?'送信なし（メールアドレス未入力）':'確定メール・前日メール（メール機能ON時）';
  if(!confirm(day+' '+time+'　'+customer+' 様\n区分：'+
  ({new:'新規',repeat:'リピーター',other_site:'他社サイト'}[category])+
- '\n料金：'+finalPrice.toLocaleString()+'円'+(priceOverridden?'（手入力・追加料金なし）':manualWeekend(day)?'（土日＋500円含む）':'')+'\n自動メール：'+delivery+'（メール機能ON時）\nこの内容で予約を確定登録しますか？'))return;
+ '\n料金：'+finalPrice.toLocaleString()+'円'+(priceOverridden?'（手入力・追加料金なし）':manualWeekend(day)?'（土日＋500円含む）':'')+'\n自動メール：'+delivery+ '\nこの内容で予約を確定登録しますか？'))return;
  const body={
   p_customer_number:existing?.customer_number??null,
   p_name:el('customer-name').value.trim(),p_name_kana:el('customer-kana').value.trim(),
@@ -291,10 +289,10 @@ async function createBooking(){
  };
  const result=await api('rpc/salon_admin_create_manual_booking_v3',{method:'POST',body});
  el('day').value=day;clearCustomerSelection();el('note').value='';priceOverridden=false;updateManualPrice();
- const feedback=el('manual-booking-feedback');feedback.className='status success';feedback.textContent=result.booking_number+' の予約を登録しました。';
+ const feedback=el('manual-booking-feedback');feedback.className='status success';feedback.textContent=result.booking_number+' の予約を登録しました。'+(category!=='other_site'&&!mail?' メールアドレス未入力のため自動送信なし。':'');
  try{await loadDay();}catch(e){feedback.textContent+=' 一覧の更新に失敗しました。予約は保存済みです。再登録せず、一覧を更新してください。';return;}
  showMessage(result.booking_number+' の予約を登録しました。'+
- (category==='other_site'?'自動メールの対象外です。':
+ (category==='other_site'?'自動メールの対象外です。':!mail?'メールアドレス未入力のため自動メールは送信しません。':
  'メール設定がONの場合は確定・前日のメールを自動送信します。'));
 }
 function showAdmin(){
