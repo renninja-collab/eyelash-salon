@@ -279,7 +279,7 @@ function showAdmin() {
   if (typeof salonMailInit === 'function') salonMailInit().catch(e=>showMessage('自動メール設定の取得に失敗：'+e.message,'error'));
 }
 function showLogin() {
-  weekRows=[];weekDraft={};weekAnchor=null;weekRender();
+  weekLoadId++;weekBusy=false;weekRows=[];weekDraft={};weekAnchor=null;weekMonday=null;for(const key of ['prev','next','today','reload'])$('week-'+key).disabled=false;weekRender();
   $('login-panel').classList.remove('hidden');
   $('admin-area').classList.add('hidden');
   $('password').value = '';
@@ -497,6 +497,80 @@ async function loadBlocks() {
     box.append(info,del);list.appendChild(box);
   }
 }
+let weekMonday=null,weekRows=[],weekDraft={},weekMode='tap',weekAnchor=null,weekFull=false,weekBusy=false,weekLoadId=0;
+const weekShift=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
+const weekToday=()=>new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+const weekMondayOf=d=>weekShift(d,-((new Date(d+'T00:00:00Z').getUTCDay()+6)%7));
+const weekTime=i=>String(Math.floor(i/2)).padStart(2,'0')+':'+(i%2?'30':'00');
+const weekShort=d=>Number(d.slice(5,7))+'/'+Number(d.slice(8));
+const weekChanged=()=>weekRows.filter(r=>weekDraft[r.day]!==r.available);
+function weekStatus(message,error=false){$('week-status').textContent=message;$('week-status').style.color=error?'#a94d48':'var(--muted)';}
+function weekCanLeave(){return !weekChanged().length||confirm('保存していない変更があります。取り消して移動しますか？');}
+function weekSetMode(mode){weekMode=mode;weekAnchor=null;for(const v of ['tap','on','off'])$('week-mode-'+v).setAttribute('aria-pressed',String(mode===v));$('week-instruction').textContent=mode==='tap'?'マスをタップして切り替えます。':'同じ日の最初と最後のマスを順にタップしてください。';weekRender();}
+function weekIsPast(day,i){return day===weekToday()&&Date.parse(day+'T00:00:00+09:00')+(i+1)*1800000<=Date.now();}
+function weekRender(){
+ const root=$('week-grid');root.replaceChildren();
+ if(!weekRows.length){$('week-save').disabled=true;$('week-undo').disabled=true;return;}
+ const make=(tag,cls,label)=>{const x=document.createElement(tag);x.className=cls;x.textContent=label;return x};
+ root.append(make('div','wh','時間'));
+ const weekdays=['月','火','水','木','金','土','日'];
+ for(let j=0;j<weekRows.length;j++){const r=weekRows[j];const h=make('div','wh'+(j===5?' sat':j===6?' sun':''),weekShort(r.day));h.append(document.createElement('br'),make('span','week-day-count',weekdays[j]));root.append(h);}
+ let first=weekFull?0:16,last=weekFull?48:38;
+ if(!weekFull)for(const r of weekRows)for(let i=0;i<48;i++)if(weekDraft[r.day][i]==='1'||r.booked[i]!=='0'){first=Math.min(first,i);last=Math.max(last,i+1);}
+ for(let i=first;i<last;i++){
+  root.append(make('div','wt',weekTime(i)));
+  for(const r of weekRows){
+   const booked=r.booked[i],available=weekDraft[r.day][i]==='1',past=!r.editable||weekIsPast(r.day,i);
+   const status=booked==='2'?'予約済み':booked==='1'?'仮受付':available?'出勤可能':'受付不可';
+   const c=make('button','wc'+(booked==='2'?' confirmed':booked==='1'?' pending':available?' free':past?' past':'')+(weekAnchor?.day===r.day&&weekAnchor.i===i?' anchor':''),booked==='2'?'済':booked==='1'?'仮':'');
+   c.type='button';c.disabled=weekBusy||past||booked!=='0';c.setAttribute('aria-label',r.day+' '+weekTime(i)+' '+status);c.setAttribute('aria-pressed',String(available));c.title=r.day+' '+weekTime(i)+' '+status;
+   c.addEventListener('click',()=>weekCell(r.day,i));root.append(c);
+  }
+ }
+ const count=weekRows.reduce((n,r)=>n+[...weekDraft[r.day]].filter((v,i)=>v==='1'&&r.booked[i]==='0'&&r.day>=weekToday()&&!weekIsPast(r.day,i)).length,0);
+ const changed=weekChanged().length;
+ $('week-summary').textContent='未予約の出勤可能時間：'+(count/2)+'時間'+(changed?' ／ 未保存 '+changed+'日':' ／ 保存済み')+(weekRows.some(r=>!r.editable&&r.day>=weekToday())?'（編集できない日は個別設定で確認）':'');
+ $('week-save').disabled=weekBusy||!changed;$('week-undo').disabled=weekBusy||!changed;
+}
+function weekCell(day,i){
+ const r=weekRows.find(x=>x.day===day);if(!r||weekBusy||!r.editable||r.booked[i]!=='0'||weekIsPast(day,i))return;
+ const a=weekDraft[day].split('');
+ if(weekMode==='tap'){a[i]=a[i]==='1'?'0':'1';}
+ else if(!weekAnchor||weekAnchor.day!==day){weekAnchor={day,i};$('week-instruction').textContent=weekShort(day)+' '+weekTime(i)+' を選択中。最後のマスをタップ。';weekRender();return;}
+ else {for(let n=Math.min(weekAnchor.i,i);n<=Math.max(weekAnchor.i,i);n++)if(r.booked[n]==='0'&&!weekIsPast(day,n))a[n]=weekMode==='on'?'1':'0';weekAnchor=null;$('week-instruction').textContent='同じ日の最初と最後のマスを順にタップしてください。';}
+ weekDraft[day]=a.join('');weekRender();weekStatus('保存ボタンを押すと反映されます。');
+}
+function weekAccept(rows){if(!Array.isArray(rows)||rows.length!==7||rows.some(r=>!/^[01]{48}$/.test(r.available)||!/^[012]{48}$/.test(r.booked)))throw Error('週間データの形式が正しくありません。');weekRows=rows;weekDraft=Object.fromEntries(rows.map(r=>[r.day,r.available]));weekAnchor=null;weekRender();}
+async function weekLoad(monday=weekMonday||weekMondayOf(weekToday()),force=false){
+ if(!session||weekBusy)return;if(weekChanged().length&&!force)return;
+ const id=++weekLoadId;weekBusy=true;weekRender();weekStatus('読み込み中…');
+ for(const key of ['prev','next','today','reload'])$('week-'+key).disabled=true;
+ try{const rows=await api('rpc/salon_admin_week_availability',{method:'POST',body:{p_monday:monday}});if(id!==weekLoadId||!session)return;weekMonday=monday;$('week-title').textContent=weekShort(monday)+'〜'+weekShort(weekShift(monday,6));weekAccept(rows);weekStatus('');}
+ catch(e){weekStatus('読み込みに失敗：'+e.message,true);}
+ finally{if(id===weekLoadId){weekBusy=false;for(const key of ['prev','next','today','reload'])$('week-'+key).disabled=false;weekRender();}}
+}
+function weekNavigate(target){if(!weekCanLeave())return;weekLoad(target,true);}
+$('week-prev').addEventListener('click',()=>weekNavigate(weekShift(weekMonday||weekMondayOf(weekToday()),-7)));
+$('week-next').addEventListener('click',()=>weekNavigate(weekShift(weekMonday||weekMondayOf(weekToday()),7)));
+$('week-today').addEventListener('click',()=>weekNavigate(weekMondayOf(weekToday())));
+$('week-reload').addEventListener('click',()=>{if(weekCanLeave())weekLoad(weekMonday||weekMondayOf(weekToday()),true);});
+$('week-full').addEventListener('click',()=>{weekFull=!weekFull;$('week-full').textContent=weekFull?'通常時間に戻す':'全時間を表示';$('week-full').setAttribute('aria-pressed',String(weekFull));weekRender();});
+for(const mode of ['tap','on','off'])$('week-mode-'+mode).addEventListener('click',()=>weekSetMode(mode));
+$('week-undo').addEventListener('click',()=>{if(!weekCanLeave())return;weekAccept(weekRows);weekStatus('変更を取り消しました。');});
+$('week-save').addEventListener('click',async()=>{
+ const changed=weekChanged();if(!changed.length||weekBusy)return;
+ if(!confirm(changed.length+'日分の営業可能時間を保存しますか？ 既存の予約は削除されません。'))return;
+ weekBusy=true;weekRender();weekStatus('保存中…');for(const key of ['prev','next','today','reload'])$('week-'+key).disabled=true;
+ try{const rows=await api('rpc/salon_admin_save_week_availability',{method:'POST',body:{p_monday:weekMonday,p_changes:changed.map(r=>({day:r.day,version:r.version,available:weekDraft[r.day]}))}});weekAccept(rows);weekStatus('保存しました。');await loadDay().catch(()=>{});}
+ catch(e){weekStatus('保存できませんでした：'+e.message,true);}
+ finally{weekBusy=false;for(const key of ['prev','next','today','reload'])$('week-'+key).disabled=false;weekRender();}
+});
+$('hours-fold').addEventListener('toggle',()=>{if($('hours-fold').open&&session&&!weekChanged().length)weekLoad();});
+$('legacy-hours-fold').addEventListener('toggle',()=>{if(!$('legacy-hours-fold').open&&session&&!weekChanged().length)weekLoad();});
+window.addEventListener('focus',()=>{if(session&&$('hours-fold').open&&!weekChanged().length)weekLoad();});
+window.addEventListener('beforeunload',event=>{if(weekChanged().length){event.preventDefault();event.returnValue='';}});
+
+
 (async function init(){
   $('day').value=fmtToday();
   $('block-day').value=fmtToday();
@@ -919,79 +993,6 @@ $('booking-toggle').addEventListener('click',()=>runAction($('booking-toggle'),a
 $('booking-filter').addEventListener('change',loadBookings);
 $('reload-bookings').addEventListener('click',()=>runAction($('reload-bookings'),loadBookings));
 
-
-let weekMonday=null,weekRows=[],weekDraft={},weekMode='tap',weekAnchor=null,weekFull=false,weekBusy=false,weekLoadId=0;
-const weekShift=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
-const weekToday=()=>new Date(Date.now()+9*3600000).toISOString().slice(0,10);
-const weekMondayOf=d=>weekShift(d,-((new Date(d+'T00:00:00Z').getUTCDay()+6)%7));
-const weekTime=i=>String(Math.floor(i/2)).padStart(2,'0')+':'+(i%2?'30':'00');
-const weekShort=d=>Number(d.slice(5,7))+'/'+Number(d.slice(8));
-const weekChanged=()=>weekRows.filter(r=>weekDraft[r.day]!==r.available);
-function weekStatus(message,error=false){$('week-status').textContent=message;$('week-status').style.color=error?'#a94d48':'var(--muted)';}
-function weekCanLeave(){return !weekChanged().length||confirm('保存していない変更があります。取り消して移動しますか？');}
-function weekSetMode(mode){weekMode=mode;weekAnchor=null;for(const v of ['tap','on','off'])$('week-mode-'+v).setAttribute('aria-pressed',String(mode===v));$('week-instruction').textContent=mode==='tap'?'マスをタップして切り替えます。':'同じ日の最初と最後のマスを順にタップしてください。';weekRender();}
-function weekIsPast(day,i){return day===weekToday()&&Date.parse(day+'T00:00:00+09:00')+(i+1)*1800000<=Date.now();}
-function weekRender(){
- const root=$('week-grid');root.replaceChildren();
- if(!weekRows.length){$('week-save').disabled=true;$('week-undo').disabled=true;return;}
- const make=(tag,cls,label)=>{const x=document.createElement(tag);x.className=cls;x.textContent=label;return x};
- root.append(make('div','wh','時間'));
- const weekdays=['月','火','水','木','金','土','日'];
- for(let j=0;j<weekRows.length;j++){const r=weekRows[j];const h=make('div','wh'+(j===5?' sat':j===6?' sun':''),weekShort(r.day));h.append(document.createElement('br'),make('span','week-day-count',weekdays[j]));root.append(h);}
- let first=weekFull?0:16,last=weekFull?48:38;
- if(!weekFull)for(const r of weekRows)for(let i=0;i<48;i++)if(weekDraft[r.day][i]==='1'||r.booked[i]!=='0'){first=Math.min(first,i);last=Math.max(last,i+1);}
- for(let i=first;i<last;i++){
-  root.append(make('div','wt',weekTime(i)));
-  for(const r of weekRows){
-   const booked=r.booked[i],available=weekDraft[r.day][i]==='1',past=!r.editable||weekIsPast(r.day,i);
-   const status=booked==='2'?'予約済み':booked==='1'?'仮受付':available?'出勤可能':'受付不可';
-   const c=make('button','wc'+(booked==='2'?' confirmed':booked==='1'?' pending':available?' free':past?' past':'')+(weekAnchor?.day===r.day&&weekAnchor.i===i?' anchor':''),booked==='2'?'済':booked==='1'?'仮':'');
-   c.type='button';c.disabled=weekBusy||past||booked!=='0';c.setAttribute('aria-label',r.day+' '+weekTime(i)+' '+status);c.setAttribute('aria-pressed',String(available));c.title=r.day+' '+weekTime(i)+' '+status;
-   c.addEventListener('click',()=>weekCell(r.day,i));root.append(c);
-  }
- }
- const count=weekRows.reduce((n,r)=>n+[...weekDraft[r.day]].filter((v,i)=>v==='1'&&r.booked[i]==='0'&&r.day>=weekToday()&&!weekIsPast(r.day,i)).length,0);
- const changed=weekChanged().length;
- $('week-summary').textContent='未予約の出勤可能時間：'+(count/2)+'時間'+(changed?' ／ 未保存 '+changed+'日':' ／ 保存済み')+(weekRows.some(r=>!r.editable&&r.day>=weekToday())?'（編集できない日は個別設定で確認）':'');
- $('week-save').disabled=weekBusy||!changed;$('week-undo').disabled=weekBusy||!changed;
-}
-function weekCell(day,i){
- const r=weekRows.find(x=>x.day===day);if(!r||weekBusy||!r.editable||r.booked[i]!=='0'||weekIsPast(day,i))return;
- const a=weekDraft[day].split('');
- if(weekMode==='tap'){a[i]=a[i]==='1'?'0':'1';}
- else if(!weekAnchor||weekAnchor.day!==day){weekAnchor={day,i};$('week-instruction').textContent=weekShort(day)+' '+weekTime(i)+' を選択中。最後のマスをタップ。';weekRender();return;}
- else {for(let n=Math.min(weekAnchor.i,i);n<=Math.max(weekAnchor.i,i);n++)if(r.booked[n]==='0'&&!weekIsPast(day,n))a[n]=weekMode==='on'?'1':'0';weekAnchor=null;$('week-instruction').textContent='同じ日の最初と最後のマスを順にタップしてください。';}
- weekDraft[day]=a.join('');weekRender();weekStatus('保存ボタンを押すと反映されます。');
-}
-function weekAccept(rows){if(!Array.isArray(rows)||rows.length!==7||rows.some(r=>!/^[01]{48}$/.test(r.available)||!/^[012]{48}$/.test(r.booked)))throw Error('週間データの形式が正しくありません。');weekRows=rows;weekDraft=Object.fromEntries(rows.map(r=>[r.day,r.available]));weekAnchor=null;weekRender();}
-async function weekLoad(monday=weekMonday||weekMondayOf(weekToday()),force=false){
- if(!session||weekBusy)return;if(weekChanged().length&&!force)return;
- const id=++weekLoadId;weekBusy=true;weekRender();weekStatus('読み込み中…');
- for(const key of ['prev','next','today','reload'])$('week-'+key).disabled=true;
- try{const rows=await api('rpc/salon_admin_week_availability',{method:'POST',body:{p_monday:monday}});if(id!==weekLoadId||!session)return;weekMonday=monday;$('week-title').textContent=weekShort(monday)+'〜'+weekShort(weekShift(monday,6));weekAccept(rows);weekStatus('');}
- catch(e){weekStatus('読み込みに失敗：'+e.message,true);}
- finally{if(id===weekLoadId){weekBusy=false;for(const key of ['prev','next','today','reload'])$('week-'+key).disabled=false;weekRender();}}
-}
-function weekNavigate(target){if(!weekCanLeave())return;weekLoad(target,true);}
-$('week-prev').addEventListener('click',()=>weekNavigate(weekShift(weekMonday||weekMondayOf(weekToday()),-7)));
-$('week-next').addEventListener('click',()=>weekNavigate(weekShift(weekMonday||weekMondayOf(weekToday()),7)));
-$('week-today').addEventListener('click',()=>weekNavigate(weekMondayOf(weekToday())));
-$('week-reload').addEventListener('click',()=>{if(weekCanLeave())weekLoad(weekMonday||weekMondayOf(weekToday()),true);});
-$('week-full').addEventListener('click',()=>{weekFull=!weekFull;$('week-full').textContent=weekFull?'通常時間に戻す':'全時間を表示';$('week-full').setAttribute('aria-pressed',String(weekFull));weekRender();});
-for(const mode of ['tap','on','off'])$('week-mode-'+mode).addEventListener('click',()=>weekSetMode(mode));
-$('week-undo').addEventListener('click',()=>{if(!weekCanLeave())return;weekAccept(weekRows);weekStatus('変更を取り消しました。');});
-$('week-save').addEventListener('click',async()=>{
- const changed=weekChanged();if(!changed.length||weekBusy)return;
- if(!confirm(changed.length+'日分の営業可能時間を保存しますか？ 既存の予約は削除されません。'))return;
- weekBusy=true;weekRender();weekStatus('保存中…');for(const key of ['prev','next','today','reload'])$('week-'+key).disabled=true;
- try{const rows=await api('rpc/salon_admin_save_week_availability',{method:'POST',body:{p_monday:weekMonday,p_changes:changed.map(r=>({day:r.day,version:r.version,available:weekDraft[r.day]}))}});weekAccept(rows);weekStatus('保存しました。');await loadDay().catch(()=>{});}
- catch(e){weekStatus('保存できませんでした：'+e.message,true);}
- finally{weekBusy=false;for(const key of ['prev','next','today','reload'])$('week-'+key).disabled=false;weekRender();}
-});
-$('hours-fold').addEventListener('toggle',()=>{if($('hours-fold').open&&session&&!weekChanged().length)weekLoad();});
-$('legacy-hours-fold').addEventListener('toggle',()=>{if(!$('legacy-hours-fold').open&&session&&!weekChanged().length)weekLoad();});
-window.addEventListener('focus',()=>{if(session&&$('hours-fold').open&&!weekChanged().length)weekLoad();});
-window.addEventListener('beforeunload',event=>{if(weekChanged().length){event.preventDefault();event.returnValue='';}});
 
 </script>
 </body>
