@@ -1,6 +1,7 @@
 'use strict';
 // 予約情報と運営者専用顧客台帳を結びつける。公開ページでは読み込まない。
-function bookingCustomerTools(card, booking) {
+function bookingCustomerTools(card, booking, options={}) {
+ const refresh=options.refresh||loadBookings;
  const section=document.createElement('details');section.style.marginTop='13px';
  const label=document.createElement('summary');
  label.textContent='顧客台帳・来店完了を管理';label.style.fontWeight='600';label.style.cursor='pointer';
@@ -37,16 +38,21 @@ function bookingCustomerTools(card, booking) {
  const completeBtn=document.createElement('button');completeBtn.type='button';completeBtn.textContent='来店完了として記録';
  const noShowBtn=document.createElement('button');noShowBtn.type='button';noShowBtn.className='danger';noShowBtn.textContent='未来店として記録';
  const resetBtn=document.createElement('button');resetBtn.type='button';resetBtn.className='secondary';resetBtn.textContent='来店状況の記録を取り消す';
- buttons.append(linkBtn);
+ if(booking.attendance_status!=='completed')buttons.append(linkBtn);
  if(booking.status==='confirmed'){
   if(booking.attendance_status==='unmarked')buttons.append(completeBtn,noShowBtn);
   else buttons.append(resetBtn);
  }
+ const noteSave=document.createElement('button');noteSave.type='button';noteSave.textContent='施術メモを保存';noteSave.disabled=true;
+ if(booking.status==='confirmed'&&booking.attendance_status==='completed'){buttons.prepend(noteSave);search.disabled=true;select.disabled=true;}
+ if(booking.status!=='confirmed')notes.disabled=true;
  box.append(buttons);
  const feedback=document.createElement('p');feedback.className='muted';
+ feedback.setAttribute('role','status');
  box.append(feedback);
  section.append(box);card.append(section);
- let customers=[];
+ let customers=[],loaded=false,visitId=null,loadVersion=0;
+ linkBtn.disabled=true;completeBtn.disabled=true;
  const digits=v=>String(v||'').replace(/[^0-9]/g,'');
  function fill(){
   const term=search.value.trim().toLowerCase();
@@ -73,13 +79,22 @@ function bookingCustomerTools(card, booking) {
  }
  section.addEventListener('toggle',async()=>{
   if(!section.open)return;
+  const request=++loadVersion;loaded=false;linkBtn.disabled=true;completeBtn.disabled=true;noteSave.disabled=true;
   try{
-   customers=await api('salon_customers?select=id,customer_number,name,name_kana,phone&order=customer_number.asc&limit=1000');
-   fill();
+   const rows=await api('salon_customers?select=id,customer_number,name,name_kana,phone&order=customer_number.asc&limit=1000');
+   if(request!==loadVersion)return;
+   customers=rows||[];fill();loaded=true;linkBtn.disabled=false;completeBtn.disabled=false;
+   if(booking.attendance_status==='completed'){
+    const visits=await api('salon_customer_visits?select=id,treatment_notes,next_visit_note&booking_id=eq.'+Number(booking.id));
+    if(request!==loadVersion)return;
+    if(visits?.length!==1)throw Error('この予約の来店履歴を特定できませんでした。');
+    visitId=visits[0].id;notes.value=visits[0].next_visit_note||visits[0].treatment_notes||'';noteSave.disabled=false;
+   }
   }catch(e){feedback.textContent='顧客台帳の読み込みに失敗：'+e.message;}
  });
  search.addEventListener('input',fill);
  linkBtn.addEventListener('click',()=>runAction(linkBtn,async()=>{
+  if(!loaded)throw new Error('顧客台帳の読み込みを確認してください。');
   if(!select.value)throw new Error('既存のお客様を選択してください。新規のお客様は来店完了時に自動登録されます。');
   const customer=customers.find(x=>String(x.id)===select.value);
   if(!customer)throw new Error('お客様を選び直してください。');
@@ -88,11 +103,13 @@ function bookingCustomerTools(card, booking) {
    method:'PATCH',body:{customer_id:Number(select.value)},prefer:'return=representation'
   });
   if(!changed?.length)throw new Error('紐付けを保存できませんでした。');
-  await loadBookings();showMessage('既存のお客様と予約を紐付けました。','success');
+  await refresh();showMessage('既存のお客様と予約を紐付けました。','success');
  }));
  completeBtn.addEventListener('click',()=>runAction(completeBtn,async()=>{
+  if(!loaded)throw new Error('顧客台帳の読み込みを確認してください。');
   const existing=customers.find(c=>String(c.id)===select.value);
   const noChoice=!select.value;
+  if(booking.customer_id&&noChoice)throw new Error('紐付け済みの顧客を選択してください。');
   if(noChoice&&booking.visit_type==='repeat')
    throw new Error('再来のお客様は先に既存顧客を選択してください。');
   const msg=existing
@@ -103,7 +120,7 @@ function bookingCustomerTools(card, booking) {
    method:'POST',body:{p_booking_id:booking.id,p_customer_id:existing?.id||null,
      p_notes:notes.value.trim(),p_next_visit_note:notes.value.trim()}
   });
-  await loadBookings();
+  await refresh();
   showMessage('来店完了を保存しました。'+(result.customer_number
    ? '顧客 No.'+result.customer_number+' に記録しました。'
    : '新規顧客は採番待ちです。施術日時順に番号が付与されます。'),'success');
@@ -111,11 +128,18 @@ function bookingCustomerTools(card, booking) {
  noShowBtn.addEventListener('click',()=>runAction(noShowBtn,async()=>{
   if(!confirm(booking.booking_number+' を未来店（来店回数には含めない）として記録しますか？'))return;
   await api('rpc/salon_admin_mark_no_show',{method:'POST',body:{p_booking_id:booking.id}});
-  await loadBookings();showMessage('未来店を記録しました。','success');
+  await refresh();showMessage('未来店を記録しました。','success');
+ }));
+ noteSave.addEventListener('click',()=>runAction(noteSave,async()=>{
+  if(visitId===null)throw Error('来店履歴が読み込まれていません。');
+  const value=notes.value.trim();
+  const changed=await api('salon_customer_visits?id=eq.'+Number(visitId)+'&booking_id=eq.'+Number(booking.id)+'&customer_id=eq.'+Number(booking.customer_id),{method:'PATCH',prefer:'return=representation',body:{treatment_notes:value,next_visit_note:value,next_visit_note_updated_at:new Date().toISOString()}});
+  if(changed?.length!==1)throw Error('施術メモを保存できませんでした。');
+  feedback.textContent='施術メモを保存しました。';showMessage('施術メモを保存しました。','success');
  }));
  resetBtn.addEventListener('click',()=>runAction(resetBtn,async()=>{
   if(!confirm('来店完了・未来店の記録を取り消しますか？\n来店完了の場合、その予約に紐付く施術メモも削除されます。'))return;
   await api('rpc/salon_admin_reset_attendance',{method:'POST',body:{p_booking_id:booking.id}});
-  await loadBookings();showMessage('来店状況を未記録に戻しました。','success');
+  await refresh();showMessage('来店状況を未記録に戻しました。','success');
  }));
 }
