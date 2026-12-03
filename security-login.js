@@ -1,5 +1,5 @@
 'use strict';
-const BASE='https://jpiyjtwdnqgfjdvmvxgq.supabase.co', KEY='sb_publishable_0WJdc3bQYjImcdamMrF4aw_T-bOzFAk', STORE='eyelash-salon-admin-session-v1', IDLE='eyelash-salon-admin-last-active-v1';
+const BASE='https://jpiyjtwdnqgfjdvmvxgq.supabase.co', KEY='sb_publishable_0WJdc3bQYjImcdamMrF4aw_T-bOzFAk', STORE='eyelash-salon-admin-session-v1', IDLE='eyelash-salon-admin-session-v1-activity';
 const el=id=>document.getElementById(id);let authSession=null,factorId=null;
 const allowed=['admin-bookings.html','schedule.html','customers.html'];const target=new URLSearchParams(location.search).get('return');const destination=allowed.includes(target)?target:'admin-bookings.html';
 async function request(path,method='GET',body,token){const r=await fetch(BASE+path,{method,cache:'no-store',headers:{apikey:KEY,...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});let d=null;try{d=await r.json();}catch{}if(!r.ok)throw Error('認証に失敗しました。入力内容を確認してください。');return d;}
