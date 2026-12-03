@@ -29,30 +29,29 @@ function securityFailure(code){
 function mountTurnstile(){
  if(turnstileWidget!==null){turnstileLoading=false;syncSubmit();return;}
  try{
-  window.turnstile.ready(()=>{
-   try{
-    turnstileWidget=window.turnstile.render('#turnstile-widget',{
-     sitekey:TURNSTILE_SITE_KEY,action:'salon_booking',theme:'light',size:'compact',
-     appearance:'interaction-only','refresh-expired':'auto',
-     callback:token=>securityStatus('セキュリティ認証が完了しました。',token),
-     'expired-callback':()=>securityStatus('認証の有効期限が切れました。再認証しています。'),
-     'error-callback':code=>{securityFailure(code);return true;},
-     'timeout-callback':()=>securityStatus('認証がタイムアウトしました。認証をやり直してください。')
-    });
-    turnstileLoading=false;syncSubmit();
-   }catch{securityFailure('WIDGET_INIT');}
+  turnstileWidget=window.turnstile.render('#turnstile-widget',{
+   sitekey:TURNSTILE_SITE_KEY,action:'salon_booking',theme:'light',size:'compact',
+   appearance:'interaction-only','refresh-expired':'auto',
+   callback:token=>securityStatus('セキュリティ認証が完了しました。',token),
+   'expired-callback':()=>securityStatus('認証の有効期限が切れました。再認証しています。'),
+   'error-callback':code=>{securityFailure(code);return true;},
+   'timeout-callback':()=>securityStatus('認証がタイムアウトしました。認証をやり直してください。')
   });
- }catch{securityFailure('WIDGET_INIT');}
+  turnstileLoading=false;syncSubmit();
+ }catch(err){
+  console.error('Turnstile render failed',err);
+  securityFailure('WIDGET_INIT');
+ }
 }
 function ensureTurnstile(){
  if(turnstileWidget!==null||turnstileLoading)return;
  turnstileLoading=true;
  securityStatus('セキュリティ認証を準備しています...');
- if(window.turnstile){mountTurnstile();return;}
+ if(typeof window.turnstile?.render==='function'){mountTurnstile();return;}
  const script=document.createElement('script');turnstileScript=script;
  script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
  script.async=true;
- script.onload=()=>{if(window.turnstile)mountTurnstile();else securityFailure('SCRIPT_INIT');};
+ script.onload=()=>{if(typeof window.turnstile?.render==='function')mountTurnstile();else securityFailure('SCRIPT_INIT');};
  script.onerror=()=>{script.remove();turnstileScript=null;securityFailure('SCRIPT_LOAD');};
  document.head.append(script);
 }
