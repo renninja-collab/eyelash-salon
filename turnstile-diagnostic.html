@@ -1,7 +1,18 @@
 <!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="strict-origin-when-cross-origin"><title>認証診断</title><style>body{font:16px/1.6 system-ui,sans-serif;background:#faf7f2;color:#493b33;margin:24px}section{background:white;border:1px solid #ddd;border-radius:12px;padding:14px;margin:16px 0;overflow-wrap:anywhere}h2{font-size:17px}p{white-space:pre-wrap}</style></head><body><h1>認証診断</h1><p>予約は送信されません。以下の2項目の結果を確認します。</p><section><h2>① Cloudflare公式テスト</h2><div id="test"></div><p id="test-result">読み込み中</p></section><section><h2>② サロンの公開キー</h2><div id="real"></div><p id="real-result">読み込み中</p></section><p id="version">診断版 20261203-D1</p><script>
-function report(id,s){document.getElementById(id+'-result').textContent=s;}
-function renderOne(id,key){try{window.turnstile.render(document.getElementById(id),{sitekey:key,action:'salon_booking',callback:()=>report(id,'成功'), 'error-callback':code=>{report(id,'Cloudflareエラー: '+String(code));return true;},'expired-callback':()=>report(id,'認証期限切れ')});}catch(e){report(id,'初期化例外: '+String(e?.message||e).slice(0,400));}}
-function start(){if(typeof window.turnstile?.render!=='function'){report('test','認証スクリプトが初期化されませんでした');report('real','未実施');return;}renderOne('test','1x00000000000000000000AA');renderOne('real','0x4AAAAAAGdzRlE6Ocv6FJwF');}
-window.addEventListener('load',start);
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="strict-origin-when-cross-origin"><title>最終認証テスト</title><style>body{font:16px/1.6 system-ui,sans-serif;background:#faf7f2;color:#493b33;margin:24px}section{background:white;border:1px solid #ddd;border-radius:12px;padding:14px;margin:16px 0;overflow-wrap:anywhere}h2{font-size:17px}p{white-space:pre-wrap}.ok{color:#24633e}.fail{color:#9e2929}</style></head><body><h1>最終認証テスト</h1><p>予約やメールの送信は行いません。個人情報も不要です。</p><section><h2>① 画面上の認証</h2><div id="real"></div><p id="client">読み込み中</p></section><section><h2>② サーバー側の認証</h2><p id="server">確認前</p></section><section><h2>③ 認証なしのリクエスト拒否</h2><p id="missing">確認前</p></section><section><h2>④ 使用済み認証の拒否</h2><p id="replay">確認前</p></section><p id="summary" aria-live="polite">テスト準備中</p><p>診断版 20261203-D2</p><script>
+const endpoint="https://jpiyjtwdnqgfjdvmvxgq.supabase.co/functions/v1/salon-booking-submit";
+const apiKey="sb_publishable_0WJdc3bQYjImcdamMrF4aw_T-bOzFAk";
+let started=false;
+function report(id,s,ok){const e=document.getElementById(id);e.textContent=s;e.className=ok===true?'ok':ok===false?'fail':'';}
+async function request(token){const r=await fetch(endpoint,{method:'POST',headers:{apikey:apiKey,'Content-Type':'application/json'},body:JSON.stringify({token,booking:{}})});let data;try{data=await r.json()}catch{data={}}return {status:r.status,message:typeof data?.message==='string'?data.message:''};}
+async function verify(token){
+ if(started)return;started=true;report('client','成功',true);report('summary','サーバー認証を確認中');
+ try{
+ const a=await request(token);const good=a.status===400&&a.message==='予約内容を確認してください。';report('server',good?'成功（認証を通過・空の予約を拒否）':'未確認：HTTP '+a.status+' '+a.message,good);
+ const b=await request('');const missing=b.status===400&&b.message==='セキュリティ認証を完了してください。';report('missing',missing?'成功（認証なしを拒否）':'未確認：HTTP '+b.status+' '+b.message,missing);
+ if(good){const c=await request(token);const replay=c.status===400&&c.message==='セキュリティ認証をやり直してください。';report('replay',replay?'成功（再使用を拒否）':'未確認：HTTP '+c.status+' '+c.message,replay);report('summary',good&&missing&&replay?'全4項目 成功':'一部未確認',good&&missing&&replay);}
+ else{report('replay','未実施');report('summary','一部未確認',false);}
+ }catch(e){report('summary','通信に失敗しました。再読み込みしてください。',false);}
+}
+window.addEventListener('load',()=>{try{window.turnstile.render(document.getElementById('real'),{sitekey:"0x4AAAAAAGdzRlE6Ocv6FJwF",action:'salon_booking',callback:verify,'error-callback':code=>{report('client','Cloudflareエラー：'+String(code),false);return true;}});}catch(e){report('client','認証を初期化できませんでした。',false);}});
 </script><script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script></body></html>
