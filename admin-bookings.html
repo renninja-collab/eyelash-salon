@@ -152,10 +152,19 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;w
 <p class="muted">予約フォームからの予約と、口頭・DM・電話の新規予約には確定メールと前日メールを送ります。口頭・DM・電話のリピーターには前日メールのみ、他社サイト予約には自動送信しません。</p>
 <p class="muted">送信元：Fuka Eyelash の専用Gmail。送信テストの受信と内容の確認後、本番運用を始めるときに自動メールを有効にしてください。ONにする前の確定済み予約には遡って送信されません。</p>
 <label for="mail-confirm-subject">確定メールの件名</label><input id="mail-confirm-subject" maxlength="160">
-<label for="mail-confirm-body">確定メールの本文</label>
+<label for="mail-confirm-body">確定メールの冒頭の本文</label>
 <textarea id="mail-confirm-body" maxlength="3000" style="width:100%;min-height:115px;font:inherit;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px"></textarea>
+<section style="margin:16px 0;padding:12px;border:1px solid var(--line);border-radius:10px">
+<h3 style="font-size:15px;margin-top:0">確定メールの住所・駐車場写真</h3>
+<p class="muted">確定メールにのみ住所と駐車場写真を追加します。公開サイトには表示しません。</p>
+<label for="mail-salon-address">サロンの住所（番地・建物名・部屋番号まで）</label><input id="mail-salon-address" maxlength="300" type="text" autocomplete="off">
+<label for="mail-parking-file">駐車場の案内写真</label><input id="mail-parking-file" type="file" accept="image/*">
+<img id="mail-parking-preview" alt="登録した駐車場案内" hidden style="max-width:100%;max-height:280px;object-fit:contain;margin:8px 0">
+<button id="mail-location-save" type="button" class="secondary" style="width:100%;margin-top:8px">住所・駐車場写真を保存</button>
+<p id="mail-location-status" class="muted" aria-live="polite"></p>
+</section>
 <label for="mail-remind-subject">前日メールの件名</label><input id="mail-remind-subject" maxlength="160">
-<label for="mail-remind-body">前日メールの本文・最後の注意事項</label>
+<label for="mail-remind-body">前日メールの冒頭の本文</label>
 <textarea id="mail-remind-body" maxlength="3000" style="width:100%;min-height:140px;font:inherit;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px"></textarea>
 <label for="mail-hour">前日の送信時刻（日本時間）</label>
 <select id="mail-hour"><option value="9">9時</option><option value="10">10時</option><option value="12">12時</option><option value="15">15時</option><option value="17">17時</option><option value="18" selected>18時</option><option value="19">19時</option><option value="20">20時</option></select>
@@ -192,7 +201,7 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;w
 </main>
 <script src="./admin-extra.js"></script>
 <script src="./admin-policy.js"></script>
-<script src="./admin-mail.js"></script>
+<script src="./admin-mail.js?v=20261203-mail2"></script>
 <script src="./admin-customer-tools.js"></script>
 <script>
 'use strict';
