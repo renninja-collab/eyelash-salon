@@ -58,17 +58,18 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;w
 <button id="main-memo-save" type="button" class="secondary" style="width:100%;margin-top:8px">メインメモだけを保存</button>
 <p class="muted">メモは「メインメモ」と「施術メモ」の2種類です。施術メモは日付ごとの履歴に残り、次の予約時にカレンダー上部へ表示されます。</p>
 <button id="edit-save" type="button" style="width:100%;margin-top:10px">お客様情報を保存</button>
-<details class="fold" id="historical-edit-fold"><summary>移行前のデータを修正（必要な場合のみ）</summary><div class="fold-body" style="padding-bottom:12px"><p class="muted">以前の記録に誤りが見つかった場合だけ修正してください。通常の来店は下の来店履歴や予約カレンダーから記録します。</p>
+<details class="fold" id="historical-edit-fold"><summary>移行前のデータを修正（必要な場合のみ）</summary><div class="fold-body" style="padding-bottom:12px"><p class="muted">以前の記録の訂正や、紙の記録にある過去の来店を追加する場合だけ使用してください。通常の来店は予約カレンダーから記録します。</p>
 <label for="edit-past-count">移行前の来店回数（わかる範囲）</label><input id="edit-past-count" type="number" min="0" max="10000">
 <div class="row"><div><label for="edit-past-first">移行前の初回来店日</label><input id="edit-past-first" type="date"></div><div><label for="edit-past-last">移行前の最終来店日</label><input id="edit-past-last" type="date"></div></div>
 <div id="historical-note-area" class="hidden"><label for="edit-historical-note">移行前の最後の施術メモ</label><textarea id="edit-historical-note" maxlength="2000" placeholder="既存のお客様の最後の施術内容"></textarea><p class="muted">移行後に新しい来店履歴があれば、次回予約にはそちらの最新施術メモが優先されます。</p></div>
-<button id="historical-save" type="button" class="secondary" style="width:100%;margin-top:10px">移行前のデータを保存</button></div></details>
-<h2 style="margin-top:25px">来店履歴</h2><div id="visits-list">読み込み中...</div>
+<button id="historical-save" type="button" class="secondary" style="width:100%;margin-top:10px">移行前のデータを保存</button>
 <div class="status"><strong>過去の来店を追加</strong>
 <p class="muted">紙の記録にある過去来店日を登録できます。予約データがない場合でも記録できます。</p>
 <label for="visit-day">来店日</label><input id="visit-day" type="date">
 <label for="visit-notes">その日の施術メモ</label><textarea id="visit-notes" maxlength="2000" placeholder="今回の施術・次回確認したいことをひとつのメモに記録します。"></textarea>
 <button id="visit-save" type="button">来店履歴を追加</button></div>
+</div></details>
+<h2 style="margin-top:25px">来店履歴</h2><div id="visits-list">読み込み中...</div>
 <h2 style="margin-top:25px">紐付いた予約</h2><div id="linked-bookings" class="muted">読み込み中...</div>
 </section>
 <details class="fold" id="customer-register-fold"><summary>お客様カルテ新規登録</summary><div class="fold-body"><section class="panel">
