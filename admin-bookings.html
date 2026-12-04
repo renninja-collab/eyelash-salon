@@ -199,7 +199,11 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;w
 <input id="backup-confirm" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
 <p class="muted">ログイン用とは別の強力なパスワードを使用し、安全な場所に保管してください。忘れるとファイルを復号できません。パスワードはサーバーに送信しません。</p>
 <button id="backup-create" type="button">一括バックアップを作成</button>
-<p><a id="backup-download" hidden style="font-weight:bold">ファイルを保存</a></p>
+<div id="backup-save-actions" hidden style="margin-top:12px">
+<button id="backup-share" type="button" disabled style="width:100%">保存先を選んで保存する</button>
+<p class="muted" id="backup-share-note">共有メニューの「ファイルに保存」からフォルダを選んでください。</p>
+<p><a id="backup-download" hidden style="font-weight:bold">通常のダウンロード（予備）</a></p>
+</div>
 <details><summary>保存済みファイルを確認する</summary>
 <p class="muted">上のパスワード欄に専用パスワードを入力し、保存したファイルを選んでください。確認用パスワードの再入力は不要です。</p>
 <label for="backup-file">バックアップファイル</label><input type="file" id="backup-file" accept=".fukabackup,application/octet-stream">
@@ -225,6 +229,6 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;w
 <script src="./admin-policy.js"></script>
 <script src="./admin-mail.js?v=20261203-mail4"></script>
 <script src="./admin-security.js?v=20261203-security3"></script><script src="./admin-bookings-app.js?v=20261203-security2"></script>
-<script src="./admin-backup-v1.js?v=1"></script>
+<script src="./admin-backup-v2.js?v=20261204-share1"></script>
 </body>
 </html>
