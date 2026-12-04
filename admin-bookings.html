@@ -189,6 +189,24 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;w
 <div id="extra-payment-list" class="muted">読み込み中...</div>
 <p class="muted">入金を記録した金額が売上に集計されます。</p>
 </section>
+<details class="fold" id="backup-fold"><summary>データバックアップ</summary><div class="fold-body"><section class="panel">
+<h2>データバックアップ</h2>
+<p class="muted">顧客情報・カルテ、予約・施術履歴、入金、営業日・メニュー・注意事項、メール設定など18種類の業務データを、暗号化した1つのファイルに保存します。</p>
+<p class="muted" id="backup-last">前回ファイル作成：確認中</p>
+<label for="backup-password">バックアップ専用パスワード（16文字以上）</label>
+<input id="backup-password" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+<label for="backup-confirm">パスワード（確認）</label>
+<input id="backup-confirm" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+<p class="muted">ログイン用とは別の強力なパスワードを使用し、安全な場所に保管してください。忘れるとファイルを復号できません。パスワードはサーバーに送信しません。</p>
+<button id="backup-create" type="button">一括バックアップを作成</button>
+<p><a id="backup-download" hidden style="font-weight:bold">ファイルを保存</a></p>
+<details><summary>保存済みファイルを確認する</summary>
+<p class="muted">上のパスワード欄に専用パスワードを入力し、保存したファイルを選んでください。確認用パスワードの再入力は不要です。</p>
+<label for="backup-file">バックアップファイル</label><input type="file" id="backup-file" accept=".fukabackup,application/octet-stream">
+<button class="secondary" type="button" id="backup-check">ファイルを検証</button></details>
+<p id="backup-status" class="status" role="status" aria-live="polite">保存先はiPhoneの「ファイル」など。営業後や変更前に保存してください。</p>
+<p class="muted">業務データの保存専用です。ログイン情報・秘密鍵・データベース構造は対象外です。復元は管理者が別途実施します。ファイルや専用パスワードを第三者に共有しないでください。</p>
+</section></div></details>
 <section class="panel"><h2>お客様向けページ</h2><p class="muted">お客様に共有する予約ページです。営業日やメニューなどの設定を変更した後は、ページを再読み込みしてご確認ください。管理画面のURLは共有しないでください。</p><a href="./index.html" target="_blank" rel="noopener noreferrer">お客様向け予約ページを開く</a></section>
 <div class="account-footer"><div class="muted" id="user-label"></div><div id="password-settings"><details id="password-change-details"><summary style="cursor:pointer;font-weight:600">パスワード変更</summary>
 <p class="muted">管理者アカウントのパスワードを変更します。新しいパスワードは16文字以上、72バイト以内にしてください。変更後は再ログインが必要です。</p>
@@ -207,5 +225,6 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;w
 <script src="./admin-policy.js"></script>
 <script src="./admin-mail.js?v=20261203-mail4"></script>
 <script src="./admin-security.js?v=20261203-security3"></script><script src="./admin-bookings-app.js?v=20261203-security2"></script>
+<script src="./admin-backup-v1.js?v=1"></script>
 </body>
 </html>
