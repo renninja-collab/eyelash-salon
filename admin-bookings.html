@@ -193,19 +193,27 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;w
 <h2>データバックアップ</h2>
 <p class="muted">顧客情報・カルテ、予約・施術履歴、入金、営業日・メニュー・注意事項、メール設定など18種類の業務データを、暗号化した1つのファイルに保存します。</p>
 <p class="muted" id="backup-last">前回ファイル作成：確認中</p>
+<p class="status" id="backup-password-state" aria-live="polite">専用パスワード設定を確認中</p>
 <label for="backup-password">バックアップ専用パスワード（16文字以上）</label>
 <input id="backup-password" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
-<label for="backup-confirm">パスワード（確認）</label>
-<input id="backup-confirm" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
-<p class="muted">ログイン用とは別の強力なパスワードを使用し、安全な場所に保管してください。忘れるとファイルを復号できません。パスワードはサーバーに送信しません。</p>
+<div id="backup-confirm-wrap"><label for="backup-confirm">パスワード（初回確認）</label>
+<input id="backup-confirm" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+<p class="muted">ログイン用とは別の強力なパスワードを初回だけ登録し、以後は同じものを入力してください。パスワード自体は保存・送信せず、このブラウザに暗号化した照合情報のみを保存します。端末・ブラウザの変更やサイトデータ消去後は同じパスワードで再登録してください。忘れると過去のファイルを復号できません。</p>
 <button id="backup-create" type="button">一括バックアップを作成</button>
 <div id="backup-save-actions" hidden style="margin-top:12px">
 <button id="backup-share" type="button" disabled style="width:100%">保存先を選んで保存する</button>
 <p class="muted" id="backup-share-note">共有メニューの「ファイルに保存」からフォルダを選んでください。</p>
 <p><a id="backup-download" hidden style="font-weight:bold">通常のダウンロード（予備）</a></p>
 </div>
+<details id="backup-change-fold" hidden><summary>バックアップ専用パスワードを変更する</summary>
+<p class="muted">変更前のファイルは以前のパスワードでのみ復号できます。通常は変更不要です。</p>
+<label for="backup-change-current">現在の専用パスワード</label><input id="backup-change-current" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+<label for="backup-change-new">新しい専用パスワード（16文字以上）</label><input id="backup-change-new" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+<label for="backup-change-confirm">新しい専用パスワード（確認）</label><input id="backup-change-confirm" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+<button id="backup-change-btn" class="secondary" type="button">専用パスワードを変更</button></details>
 <details><summary>保存済みファイルを確認する</summary>
-<p class="muted">上のパスワード欄に専用パスワードを入力し、保存したファイルを選んでください。確認用パスワードの再入力は不要です。</p>
+<p class="muted">そのファイルを作成した時のパスワードを入力してください。現在の登録内容とは独立して確認できます。</p>
+<label for="backup-verify-password">保存時の専用パスワード</label><input id="backup-verify-password" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
 <label for="backup-file">バックアップファイル</label><input type="file" id="backup-file" accept=".fukabackup,application/octet-stream">
 <button class="secondary" type="button" id="backup-check">ファイルを検証</button></details>
 <p id="backup-status" class="status" role="status" aria-live="polite">保存先はiPhoneの「ファイル」など。営業後や変更前に保存してください。</p>
@@ -229,6 +237,6 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;w
 <script src="./admin-policy.js"></script>
 <script src="./admin-mail.js?v=20261203-mail4"></script>
 <script src="./admin-security.js?v=20261203-security3"></script><script src="./admin-bookings-app.js?v=20261203-security2"></script>
-<script src="./admin-backup-v2.js?v=20261204-share1"></script>
+<script src="./admin-backup-v3.js?v=20261204-fixed1"></script>
 </body>
 </html>
