@@ -147,15 +147,21 @@ async function getPolicy() {
  }
 }
 const weekend=day=>!!day&&[0,6].includes(new Date(day+'T12:00:00+09:00').getUTCDay());
-const bookingPrice=(m,day)=>Number(m?.price_yen||0)+(weekend(day)?500:0);
+const bookingPrice=(m,day,visit=$('visit-type').value)=>Number((visit==='repeat'?(m?.repeat_price_yen??m?.price_yen):m?.price_yen)||0)+(weekend(day)?500:0);
+const priceLabel=(m,day)=>{const first=bookingPrice(m,day,'first'),repeat=bookingPrice(m,day,'repeat');return !$('visit-type').value&&first!==repeat?'新規 '+first.toLocaleString()+'円／再来 '+repeat.toLocaleString()+'円':bookingPrice(m,day).toLocaleString()+'円';};
+function updateBookingSummary(){
+ if(!selectedDay||!selectedTime)return;
+ const item=menus.find(x=>x.name===$('menu').value);
+ $('summary').textContent=selectedDay.replaceAll('-','/')+' '+selectedTime+'開始 ｜ '+(item?.name||'')+' ｜ '+(item?priceLabel(item,selectedDay):'')+(weekend(selectedDay)?'（土日＋500円含む）':'');
+}
 function updateMenuPrices(){
  const sel=$('menu');
- for(const option of sel.options){const m=menus.find(x=>x.name===option.value);if(m)option.textContent=m.name+'｜'+bookingPrice(m,selectedDay).toLocaleString()+'円';}
+ for(const option of sel.options){const m=menus.find(x=>x.name===option.value);if(m)option.textContent=m.name+'｜'+priceLabel(m,selectedDay);}
  const m=menus.find(x=>x.name===sel.value);
- $('menu-note').textContent=!selectedDay?'平日料金を表示しています。土日は全メニュー＋500円です。':(weekend(selectedDay)?'土日料金（＋500円）':'平日料金')+(m?'：'+bookingPrice(m,selectedDay).toLocaleString()+'円（所要時間 '+m.duration_minutes+'分）':'');
+ $('menu-note').textContent=!selectedDay?'平日料金を表示しています。土日は全メニュー＋500円です。':(weekend(selectedDay)?'土日料金（＋500円）':'平日料金')+(m?'：'+priceLabel(m,selectedDay)+'（所要時間 '+m.duration_minutes+'分）':'');
 }
 async function getMenus(){
- try {menus=await api('salon_menus?select=name,price_yen,duration_minutes&is_active=eq.true&order=display_order.asc');
+ try {menus=await api('salon_menus?select=name,price_yen,repeat_price_yen,duration_minutes&is_active=eq.true&order=display_order.asc');
  const menu=$('menu');menu.replaceChildren();
  const placeholder=new Option('メニューを選択してください','');menu.append(placeholder);
  for(const m of menus){menu.append(new Option(`${m.name}｜${Number(m.price_yen).toLocaleString()}円`,m.name));}updateMenuPrices();
@@ -232,8 +238,7 @@ async function loadSlots(){
 }
 function pickTime(t){if(loading)return;selectedTime=t;
  for(const b of $('slots').querySelectorAll('button'))b.classList.toggle('selected',b.textContent===t);
- const item=menus.find(x=>x.name===$('menu').value);
- $('summary').textContent=`${selectedDay.replaceAll('-','/')} ${t}開始 ｜ ${item?.name||''} ｜ ${bookingPrice(item,selectedDay).toLocaleString()}円${weekend(selectedDay)?'（土日＋500円含む）':''}`;
+ updateBookingSummary();
  $('booking-form').classList.remove('hidden');$('request-panel').classList.remove('hidden');$('result').classList.add('hidden');$('request-panel').scrollIntoView({behavior:'smooth',block:'start'});ensureTurnstile();
 }
 $('prev').addEventListener('click',()=>{if(loading)return;view=new Date(view.getFullYear(),view.getMonth()-1,1);resetSelection();refreshCalendar();});
@@ -250,7 +255,7 @@ function updateAcquisitionFields(){
  other.disabled=!showOther;other.required=showOther;
  if(!showOther)other.value='';
 }
-$('visit-type').addEventListener('change',updateAcquisitionFields);
+$('visit-type').addEventListener('change',()=>{updateAcquisitionFields();updateMenuPrices();updateBookingSummary();});
 $('acquisition-source').addEventListener('change',updateAcquisitionFields);
 updateAcquisitionFields();
 function updateContactFields() {
