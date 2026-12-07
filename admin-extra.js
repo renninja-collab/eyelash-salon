@@ -39,6 +39,17 @@ function extraToday() {
 function loadExtraAdmin() {
   if (!extraInitialized) {
     extraInitialized = true;
+    if (!extraEl('extra-menu-repeat-price')) {
+      const field = extraElement('div');
+      const label = extraElement('label', 'リピーター料金（平日・税込・円）');
+      label.htmlFor = 'extra-menu-repeat-price';
+      const input = document.createElement('input');
+      input.id = 'extra-menu-repeat-price'; input.type = 'number'; input.min = '0'; input.max = '1000000'; input.step = '1'; input.inputMode = 'numeric'; input.placeholder = '空欄なら新規と同額';
+      field.append(label,input);
+      extraEl('extra-menu-price').parentElement.parentElement.after(field);
+      const originalLabel = extraEl('extra-menu-price').parentElement.querySelector('label');
+      if(originalLabel) originalLabel.textContent = '新規料金（平日・税込・円）';
+    }
     extraEl('extra-menu-select').addEventListener('change', extraRenderMenu);
     extraEl('extra-menu-save').addEventListener('click', () =>
       runAction(extraEl('extra-menu-save'), extraSaveMenu));
@@ -57,13 +68,14 @@ function extraRenderMenu() {
   const item = extraMenus.find(x => String(x.id) === id);
   extraEl('extra-menu-name').value = item?.name || '';
   extraEl('extra-menu-price').value = item?.price_yen ?? '';
+  extraEl('extra-menu-repeat-price').value = item?.repeat_price_yen ?? '';
   extraEl('extra-menu-minutes').value = item?.duration_minutes ?? 150;
   extraEl('extra-menu-order').value = item?.display_order ?? extraMenus.length + 1;
   extraEl('extra-menu-active').checked = item?.is_active || false;
   extraEl('extra-menu-save').textContent = item ? '変更を保存' : '新しいメニューを追加';
 }
 async function extraLoadMenus() {
-  const rows = await api('salon_menus?select=id,name,price_yen,duration_minutes,is_active,display_order&order=display_order.asc,id.asc');
+  const rows = await api('salon_menus?select=id,name,price_yen,repeat_price_yen,duration_minutes,is_active,display_order&order=display_order.asc,id.asc');
   extraMenus = rows || [];
   const picker = extraEl('extra-menu-select');
   const previous = picker.value;
@@ -84,16 +96,20 @@ async function extraSaveMenu() {
   const minutes = Number(extraEl('extra-menu-minutes').value);
   const order = Number(extraEl('extra-menu-order').value);
   const priceText = extraEl('extra-menu-price').value;
+  const repeatText = extraEl('extra-menu-repeat-price').value.trim();
+  const repeatPrice = repeatText === '' ? null : Number(repeatText);
   if (!name || name.length > 80) throw new Error('メニュー名は1〜80文字で入力してください。');
   if (priceText === '' || !Number.isInteger(price) || price < 0 || price > 1000000)
-    throw new Error('料金は0〜100万円の整数で指定してください。');
+    throw new Error('新規料金は0〜100万円の整数で指定してください。');
+  if (repeatPrice !== null && (!Number.isInteger(repeatPrice) || repeatPrice < 0 || repeatPrice > 1000000))
+    throw new Error('リピーター料金は空欄または0〜100万円の整数で指定してください。');
   if (!Number.isInteger(minutes) || minutes < 30 || minutes > 480 || minutes % 30 !== 0)
     throw new Error('施術時間は30分単位、30〜480分で指定してください。');
   if (!Number.isInteger(order) || order < 0 || order > 9999)
     throw new Error('表示順を正しく指定してください。');
   const active = extraEl('extra-menu-active').checked;
   if (active && !confirm('このメニューをお客様向けページに公開しますか？')) return;
-  const body = { name, price_yen: price, duration_minutes: minutes,
+  const body = { name, price_yen: price, repeat_price_yen: repeatPrice, duration_minutes: minutes,
     display_order: order, is_active: active, updated_at: new Date().toISOString() };
   if (id) {
     const changed = await api('salon_menus?id=eq.' + encodeURIComponent(id), {
