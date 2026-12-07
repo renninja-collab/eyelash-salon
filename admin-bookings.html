@@ -122,14 +122,15 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;w
 
 <section class="panel" id="extra-menu-panel">
 <h2>メニュー・料金の編集</h2>
-<p class="muted">ここから新規メニューの追加、平日料金・施術時間の変更、公開・非公開を設定できます。全メニューの土日料金は平日料金＋500円です。メニュー編集によって既存予約の金額は変更しません。</p>
+<p class="muted">メニューの追加、新規・リピーター別の平日料金、施術時間、公開・非公開を設定できます。土日はどちらの料金も＋500円です。リピーター料金を空欄にすると新規と同額になります。既存予約の金額は変更しません。</p>
 <label for="extra-menu-select">編集するメニュー</label>
 <select id="extra-menu-select"><option value="">読み込み中...</option></select>
 <label for="extra-menu-name">メニュー名</label><input id="extra-menu-name" type="text" maxlength="80" placeholder="例：フラットラッシュ">
 <div class="row">
-<div><label for="extra-menu-price">平日料金（税込・円）</label><input id="extra-menu-price" type="number" min="0" max="1000000" step="1" inputmode="numeric"></div>
-<div><label for="extra-menu-minutes">施術時間（分）</label><input id="extra-menu-minutes" type="number" value="150" min="30" max="480" step="30" inputmode="numeric"></div>
+<div><label for="extra-menu-price">新規料金（平日・税込・円）</label><input id="extra-menu-price" type="number" min="0" max="1000000" step="1" inputmode="numeric"></div>
+<div><label for="extra-menu-repeat-price">リピーター料金（平日・税込・円）</label><input id="extra-menu-repeat-price" type="number" min="0" max="1000000" step="1" inputmode="numeric" placeholder="空欄なら新規と同額"></div>
 </div>
+<label for="extra-menu-minutes">施術時間（分）</label><input id="extra-menu-minutes" type="number" value="150" min="30" max="480" step="30" inputmode="numeric">
 <label for="extra-menu-order">表示順</label><input id="extra-menu-order" type="number" value="1" min="0" max="9999" step="1" inputmode="numeric">
 <div class="dayline"><input id="extra-menu-active" type="checkbox"><label for="extra-menu-active">お客様向けページに公開する</label></div>
 <div class="row"><button id="extra-menu-save" type="button">メニューを保存</button><button id="extra-menu-refresh" class="secondary" type="button">一覧を更新</button></div>
@@ -233,7 +234,7 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;w
 <div id="message" class="status hidden" role="status" aria-live="polite"></div>
 <div class="footer">管理者だけが変更できるよう、Supabase側のアクセス制限を使用しています。</div>
 </main>
-<script src="./admin-extra.js?v=20261203-daily2"></script>
+<script src="./admin-extra.js?v=20261207-repeat-admin"></script>
 <script src="./admin-policy.js"></script>
 <script src="./admin-mail.js?v=20261203-mail4"></script>
 <script src="./admin-security.js?v=20261203-security3"></script><script src="./admin-bookings-app.js?v=20261203-security2"></script>
