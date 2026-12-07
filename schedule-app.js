@@ -156,9 +156,10 @@ function updateManualCategory(){
   :category==='repeat'?'リピーター：予約確定メール＋前日確認メール'
    :'他社サイト：メールの自動送信なし';
  if(category!=='other_site')el('mail-rule').textContent+='（メールアドレスが入力され、メール機能がONの場合のみ）';
+ updateManualPrice();
 }
 function manualWeekend(day){return !!day&&[0,6].includes(new Date(day+'T12:00:00+09:00').getUTCDay());}
-function manualPrice(m,day){return Number(m?.price_yen||0)+(manualWeekend(day)?500:0);}
+function manualPrice(m,day){return Number((el('source').value==='repeat'?(m?.repeat_price_yen??m?.price_yen):m?.price_yen)||0)+(manualWeekend(day)?500:0);}
 function updateManualPrice(){
  const day=el('manual-day').value,sel=el('menu'),m=menus.find(x=>x.name===sel.value);
  for(const o of sel.options){const item=menus.find(x=>x.name===o.value);if(item)o.textContent=item.name+'（'+item.duration_minutes+'分・'+manualPrice(item,day).toLocaleString()+'円）';}
@@ -170,7 +171,7 @@ el('manual-day').addEventListener('change',updateManualPrice);el('menu').addEven
 el('manual-final-price').addEventListener('input',()=>{priceOverridden=true;updateManualPrice();});
 el('reset-manual-price').addEventListener('click',()=>{priceOverridden=false;updateManualPrice();});
 async function loadMenus(){
- menus=await api('salon_menus?select=name,price_yen,duration_minutes&is_active=eq.true&order=display_order.asc');
+ menus=await api('salon_menus?select=name,price_yen,repeat_price_yen,duration_minutes&is_active=eq.true&order=display_order.asc');
  const sel=el('menu');sel.replaceChildren();
  for(const m of menus)sel.append(new Option(m.name+'（'+m.duration_minutes+'分）',m.name));updateManualPrice();
 }
