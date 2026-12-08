@@ -93,11 +93,11 @@ async function loadDay(){
   const b={...x,id:x.booking_id};
   const updatePayment=bookingStateLine(box,b,payments.get(String(b.id)),paymentKnown);
   if(x.main_note?.trim()){
-   const memo=text('div','【メインメモ】\\n'+x.main_note);memo.className='memo';box.append(memo);
+   const memo=text('div','【メインメモ】\n'+x.main_note);memo.className='memo';box.append(memo);
   }
   if(x.next_note?.trim()){
-   const memo=text('div','【前回の施術メモ・今回確認すること】\\n'+x.next_note
-    +'\\n記入：'+stampText(x.next_note_written_at)+' ／ 施術：'+(x.next_note_visit_at?stampText(x.next_note_visit_at):'移行前の記録'));
+   const memo=text('div','【前回の施術メモ・今回確認すること】\n'+x.next_note
+    +'\n記入：'+stampText(x.next_note_written_at)+' ／ 施術：'+(x.next_note_visit_at?stampText(x.next_note_visit_at):'移行前の記録'));
    memo.className='memo followup';box.append(memo);
   }
   const detail=text('div','');detail.className='day-booking-detail';detail.id='day-booking-detail-'+x.booking_id;
