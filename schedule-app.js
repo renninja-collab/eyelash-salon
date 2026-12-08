@@ -49,52 +49,84 @@ function dateMove(delta){
  el('day').value=new Date(d.getTime()+9*3600000).toISOString().slice(0,10);
  loadDay().catch(e=>showMessage(e.message,true));
 }
-let dailyLoadId=0;
+let dailyLoadId=0,expandedDay='',expandedBookings=new Set();
+const clockTime=value=>new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(value));
+const scheduleRows=rows=>(rows||[]).filter(x=>x.status==='pending'||x.status==='confirmed').sort((a,b)=>new Date(a.start_at)-new Date(b.start_at)||Number(a.booking_id)-Number(b.booking_id));
+function scheduleStatus(x){
+ if(x.status==='pending')return ['仮受付','pending'];
+ if(x.attendance_status==='completed')return ['来店済','completed'];
+ if(x.attendance_status==='no_show')return ['未来店','no-show'];
+ return ['予約確定','confirmed'];
+}
+function durationText(start,end){
+ const minutes=Math.round((new Date(end)-new Date(start))/60000);
+ return Number.isFinite(minutes)&&minutes>0?minutes+'分':'';
+}
 async function loadDay(){
  const request=++dailyLoadId;
  const day=el('day').value;
  if(!day)return;
- const rows=await api('rpc/salon_admin_day_schedule',{method:'POST',body:{p_day:day}});
+ if(expandedDay!==day){expandedDay=day;expandedBookings.clear();}
+ const rows=scheduleRows(await api('rpc/salon_admin_day_schedule',{method:'POST',body:{p_day:day}}));
  let payments=new Map(),paymentKnown=true;
  try{payments=await bookingPaymentMap(rows.map(x=>x.booking_id));}catch(e){paymentKnown=false;}
  if(request!==dailyLoadId||el('day').value!==day)return;
- el('day-summary').textContent=day+'　予約 '+rows.length+'件'
-   +'（仮受付 '+rows.filter(x=>x.status==='pending').length+'件、承認済み '+rows.filter(x=>x.status==='confirmed').length+'件）';
+ const pending=rows.filter(x=>x.status==='pending').length,confirmed=rows.filter(x=>x.status==='confirmed').length;
+ el('day-summary').textContent=(day===todayJst()?'今日の予約':'この日の予約')+' '+rows.length+'件';
+ el('day-count-detail').textContent='確定 '+confirmed+'件 ／ 仮受付 '+pending+'件';
  const list=el('day-list');list.replaceChildren();
- if(!rows.length){list.textContent='この日の予約はまだありません。';return;}
+ if(!rows.length){list.append(text('p','この日の有効な予約はありません。'));return;}
  for(const x of rows){
-  const box=text('div','');box.className='entry';
-  const heading=text('div',dateText(x.start_at)+' ～ '+dateText(x.end_at)+'　'+x.customer_name);heading.className='clock';box.append(heading);
+  const box=text('article','');box.className='entry day-booking';
+  const heading=text('button','');heading.type='button';heading.className='day-booking-head';
+  const time=text('span','');time.className='day-booking-time';
+  time.append(text('strong',clockTime(x.start_at)),text('span','〜 '+clockTime(x.end_at)),text('small',durationText(x.start_at,x.end_at)));
+  const info=text('span','');info.className='day-booking-info';
+  const customerName=text('strong',x.customer_name||'お名前未登録');customerName.className='day-booking-name';
+  const menu=text('span',x.menu_name);menu.className='day-booking-menu';
+  info.append(customerName,menu);
+  const right=text('span','');right.className='day-booking-right';
+  const [statusLabel,statusKey]=scheduleStatus(x);
+  const chip=text('span',statusLabel);chip.className='day-booking-status';chip.dataset.state=statusKey;
+  const arrow=text('span','›');arrow.className='day-booking-arrow';arrow.setAttribute('aria-hidden','true');
+  right.append(chip,arrow);heading.append(time,info,right);box.append(heading);
+  const b={...x,id:x.booking_id};
+  const updatePayment=bookingStateLine(box,b,payments.get(String(b.id)),paymentKnown);
+  if(x.main_note?.trim()){
+   const memo=text('div','【メインメモ】\\n'+x.main_note);memo.className='memo';box.append(memo);
+  }
+  if(x.next_note?.trim()){
+   const memo=text('div','【前回の施術メモ・今回確認すること】\\n'+x.next_note
+    +'\\n記入：'+stampText(x.next_note_written_at)+' ／ 施術：'+(x.next_note_visit_at?stampText(x.next_note_visit_at):'移行前の記録'));
+   memo.className='memo followup';box.append(memo);
+  }
+  const detail=text('div','');detail.className='day-booking-detail';detail.id='day-booking-detail-'+x.booking_id;
   const type=x.booking_source==='web'?'このサイト'
     :x.booking_source==='other_site'?'他社サイト'
     :x.visit_type==='repeat'?'リピーター（手入力）':'新規（手入力）';
-  box.append(text('p',(x.booking_number||'')+'　'+type+' ／ '+x.menu_name+' ／ '+Number(x.price_yen).toLocaleString()+'円 ／ '
-    +(x.status==='pending'?'仮受付':x.status==='confirmed'?'承認済み':x.status)));
-  const b={...x,id:x.booking_id};
-  const updatePayment=bookingStateLine(box,b,payments.get(String(b.id)),paymentKnown);
+  detail.append(text('p',(x.booking_number||'')+'　'+type+' ／ '+Number(x.price_yen).toLocaleString()+'円'));
   const num=x.customer_id?(x.customer_number?'No.'+x.customer_number:'顧客紐付け済・採番待ち'):'顧客台帳の紐付け待ち';
-  box.append(text('p',num+' ／ '+(x.visit_type==='first'?'初回':x.visit_type==='repeat'?'再来':'区分未登録')));
-  if(x.previous_visit_at)box.append(text('p','前回施術：'+stampText(x.previous_visit_at)));
-  if(x.main_note?.trim()){
-   const memo=text('div','【メインメモ】\n'+x.main_note);memo.className='memo';box.append(memo);
-  }
-  if(x.next_note?.trim()){
-   const memo=text('div','【前回の施術メモ・今回確認すること】\n'+x.next_note
-    +'\n記入：'+stampText(x.next_note_written_at)+' ／ 施術：'+(x.next_note_visit_at?stampText(x.next_note_visit_at):'移行前の記録'));
-   memo.className='memo followup';box.insertBefore(memo,heading.nextSibling);
-  }
-  if(!x.customer_id)box.append(text('p',x.visit_type==='first'?'新規のお客様は来店完了時にカルテが作成されます。':'既存のお客様は下の来店管理でカルテを選択してください。'));
-  const links=text('div','');
+  detail.append(text('p',num+' ／ '+(x.visit_type==='first'?'初回':x.visit_type==='repeat'?'再来':'区分未登録')));
+  if(x.previous_visit_at)detail.append(text('p','前回施術：'+stampText(x.previous_visit_at)));
+  if(!x.customer_id)detail.append(text('p',x.visit_type==='first'?'新規のお客様は来店完了時にカルテが作成されます。':'既存のお客様は下の来店管理でカルテを選択してください。'));
+  const links=text('div','');links.className='day-booking-links';
   const a=document.createElement('a');a.href='./admin-bookings.html?booking='+encodeURIComponent(x.booking_id)+'#booking-panel';a.textContent='予約を編集';links.append(a);
   if(x.customer_id){
-   links.append(text('span','　／　'));
-   const b=document.createElement('a');
-   b.href='./customers.html?customer='+encodeURIComponent(x.customer_id);
-   b.textContent='顧客メモを編集';links.append(b);
+   const customerLink=document.createElement('a');
+   customerLink.href='./customers.html?customer='+encodeURIComponent(x.customer_id);
+   customerLink.textContent='顧客メモを編集';links.append(customerLink);
   }
-  box.append(links);
-  if(x.status==='confirmed'){bookingCustomerTools(box,b,{refresh:async()=>{await loadCustomers();await loadDay();}});addBookingPaymentTools(box,b,{onPayment:updatePayment,defaultPaidDate:day});}
-  list.append(box);
+  detail.append(links);
+  if(x.status==='confirmed'){bookingCustomerTools(detail,b,{refresh:async()=>{await loadCustomers();await loadDay();}});addBookingPaymentTools(detail,b,{onPayment:updatePayment,defaultPaidDate:day});}
+  const key=String(x.booking_id);
+  function setExpanded(open){
+   detail.hidden=!open;heading.setAttribute('aria-expanded',String(open));
+   if(open)expandedBookings.add(key);else expandedBookings.delete(key);
+  }
+  heading.setAttribute('aria-controls',detail.id);
+  heading.addEventListener('click',()=>setExpanded(detail.hidden));
+  setExpanded(expandedBookings.has(key));
+  box.append(detail);list.append(box);
  }
 }
 async function loadCustomers(){
