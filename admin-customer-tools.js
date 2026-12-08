@@ -40,6 +40,11 @@ function bookingCustomerTools(card, booking, options={}) {
  const name=field('お名前','input','text',80,'姓・名');
  const kana=field('フリガナ（任意）','input','text',100,'全角カタカナ');
  const phone=field('電話番号（任意）','input','tel',40,'電話番号');
+ const instagram=field('Instagramアカウント（任意）','input','text',31,'@ユーザーネーム');
+ instagram.autocapitalize='none';instagram.spellcheck=false;
+ const email=field('メールアドレス（任意）','input','email',254,'example@email.com');
+ email.autocapitalize='none';email.spellcheck=false;
+ const contactHint=document.createElement('p');contactHint.className='muted';contactHint.textContent='顧客台帳用の連絡先です。この予約のメール送信先は変更しません。';editor.append(contactHint);
  const main=field('メインメモ（顧客台帳に保存）','textarea',null,2000,'お客様について継続して記録したいこと');
  const draftHint=document.createElement('p');draftHint.className='muted';draftHint.style.whiteSpace='pre-wrap';editor.append(draftHint);
  box.append(editor);
@@ -104,14 +109,14 @@ function bookingCustomerTools(card, booking, options={}) {
    const rows=await api('salon_customers?select=id,customer_number,name,name_kana,phone&order=customer_number.asc&limit=1000');
    if(request!==loadVersion)return;
    customers=rows||[];
-   const records=await api('salon_bookings?select=id,customer_id,customer_name,customer_name_kana,phone,admin_main_note_draft,admin_visit_note_draft&id=eq.'+Number(booking.id));
+   const records=await api('salon_bookings?select=id,customer_id,customer_name,customer_name_kana,phone,email,instagram_id,admin_email_draft,admin_instagram_draft,admin_main_note_draft,admin_visit_note_draft&id=eq.'+Number(booking.id));
    if(request!==loadVersion)return;
    if(records?.length!==1)throw Error('予約情報を特定できませんでした。');
    const record=records[0];
    if(String(record.customer_id??'')!==String(booking.customer_id??''))throw Error('紐付けが変更されています。ページを更新してください。');
    let customer=null;
    if(record.customer_id){
-    const found=await api('salon_customers?select=id,customer_number,name,name_kana,phone,treatment_notes&id=eq.'+Number(record.customer_id));
+    const found=await api('salon_customers?select=id,customer_number,name,name_kana,phone,email,instagram_username,treatment_notes&id=eq.'+Number(record.customer_id));
     if(request!==loadVersion)return;
     if(found?.length!==1)throw Error('紐付け済みのお客様を取得できませんでした。');
     customer=found[0];
@@ -120,6 +125,11 @@ function bookingCustomerTools(card, booking, options={}) {
    name.value=customer?.name??record.customer_name??'';
    kana.value=customer?.name_kana??record.customer_name_kana??'';
    phone.value=customer?.phone??record.phone??'';
+   instagram.value=record.admin_instagram_draft??(customer?(customer.instagram_username??''):(record.instagram_id??''));
+   email.value=record.admin_email_draft??(customer?(customer.email??''):(record.email??''));
+   if(customer&&(record.admin_email_draft!==null||record.admin_instagram_draft!==null)){
+    contactHint.textContent='紐付け前に保存した連絡先がある場合は入力欄に表示しています。既存カルテの情報と照合してから保存してください。保存してもこの予約のメール送信先は変更しません。';
+   }
    draftMain=record.admin_main_note_draft??'';
    main.value=customer?(customer.treatment_notes??''):draftMain;
    if(customer&&draftMain&&draftMain!==main.value){
@@ -133,12 +143,12 @@ function bookingCustomerTools(card, booking, options={}) {
     notes.value=visits[0].next_visit_note||visits[0].treatment_notes||'';
    }
    fill();loaded=true;linkBtn.disabled=booking.attendance_status==='completed';completeBtn.disabled=!canEdit;noteSave.disabled=!canEdit;
-   for(const field of [name,kana,phone,main,notes])field.disabled=!canEdit;
+   for(const field of [name,kana,phone,instagram,email,main,notes])field.disabled=!canEdit;
    feedback.textContent='';
   }catch(e){feedback.textContent='顧客台帳の読み込みに失敗：'+e.message;}
  });
  search.addEventListener('input',fill);
- for(const input of [name,kana,phone,main,notes])input.addEventListener('input',()=>{input.dataset.edited='1';});
+ for(const input of [name,kana,phone,instagram,email,main,notes])input.addEventListener('input',()=>{input.dataset.edited='1';});
  async function saveDetails(action){
   if(!loaded)throw Error('顧客台帳の読み込みを確認してください。');
   const target=select.value?Number(select.value):null;
@@ -146,10 +156,12 @@ function bookingCustomerTools(card, booking, options={}) {
   if(action!=='link'&&target!==linked)throw Error('先に「顧客との紐付けを保存」を押してください。');
   if(action!=='link'&&!name.value.trim())throw Error('お名前を入力してください。');
   if(action!=='link'&&linked&&draftMain&&draftMain!==main.value&&!main.value.includes(draftMain)&&!confirm('紐付け前のメインメモが現在の入力欄に含まれていません。この内容で保存しますか？'))return null;
-  return api('rpc/salon_admin_save_booking_customer',{method:'POST',body:{
+  if(action!=='link'&&email.value.trim()&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim()))throw Error('メールアドレスの形式を確認してください。');
+  if(action!=='link'&&instagram.value.trim()&&!/^@?[a-zA-Z0-9._]{1,30}$/.test(instagram.value.trim()))throw Error('Instagramはユーザーネームを入力してください。');
+  return api('rpc/salon_admin_save_booking_customer_v2',{method:'POST',body:{
    p_booking_id:Number(booking.id),p_expected_customer_id:linked,p_customer_id:target,
    p_name:name.value.trim(),p_kana:kana.value.trim(),p_phone:phone.value.trim(),
-   p_main_note:main.value.trim(),p_visit_note:notes.value.trim(),p_action:action
+   p_main_note:main.value.trim(),p_visit_note:notes.value.trim(),p_action:action,p_email:email.value.trim(),p_instagram:instagram.value.trim()
   }});
  }
  linkBtn.addEventListener('click',()=>runAction(linkBtn,async()=>{
@@ -158,7 +170,7 @@ function bookingCustomerTools(card, booking, options={}) {
   const customer=customers.find(x=>String(x.id)===select.value);
   if(!customer)throw new Error('お客様を選び直してください。');
   if(!confirm(booking.booking_number+' を No.'+customer.customer_number+' '+customer.name+' に紐付けますか？'))return;
-  if([name,kana,phone,main,notes].some(el=>el.dataset.edited==='1')&&!confirm('未保存の入力内容があります。紐付けを変更すると画面が更新されます。続けますか？'))return;
+  if([name,kana,phone,instagram,email,main,notes].some(el=>el.dataset.edited==='1')&&!confirm('未保存の入力内容があります。紐付けを変更すると画面が更新されます。続けますか？'))return;
   await saveDetails('link');
   await refresh();showMessage('既存のお客様と予約を紐付けました。','success');
  }));
