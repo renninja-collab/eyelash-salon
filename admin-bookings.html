@@ -32,11 +32,36 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;w
 #weekly-editor{padding:10px}.week-foot{display:flex;gap:8px;margin-top:10px}.week-foot>*{flex:1}.week-foot button{padding:8px;font-size:12px}.week-caption{font-size:11px;color:var(--muted);margin:6px 0}.week-day-count{font-size:10px;color:var(--muted);font-weight:400}
 .booking-state-line{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.booking-state-chip{font-size:12px;border-radius:6px;padding:3px 7px;background:#eee8e1;color:#68584d}.booking-state-chip[data-state=done]{background:#e6f0e5;color:#36634a}.booking-state-chip[data-state=todo]{background:#fbefd8;color:#866026}#booking-pages[hidden]{display:none!important}
 .booking-customer-link-row{margin-top:13px}.booking-customer-link{display:inline-flex;justify-content:center;align-items:center;min-height:44px;padding:9px 14px;border-radius:9px;background:#eee5df;color:var(--ink,#493b33);font:600 14px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",sans-serif;text-decoration:none}.booking-customer-link:disabled{opacity:.55;cursor:default}.booking-customer-link:focus-visible{outline:2px solid #876958;outline-offset:3px}
+
+/* Shared mobile admin navigation */
+main{padding-bottom:calc(116px + env(safe-area-inset-bottom,0px))}
+html{scroll-padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}
+.salon-bottom-nav{position:fixed;z-index:30;bottom:0;left:0;right:0;background:#fffdfa;border-top:1px solid #e6ddd4;box-shadow:0 -5px 25px #493b330a;padding:8px max(10px,env(safe-area-inset-right,0px)) calc(9px + env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px))}
+.salon-nav-inner{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;max-width:590px;margin:auto}
+.salon-bottom-nav a{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;min-height:59px;border-radius:15px;color:#7b685c;text-decoration:none;font-size:11px;font-weight:600;line-height:1.3;text-align:center;white-space:nowrap}
+.salon-bottom-nav svg{width:23px;height:23px;flex:none;stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.salon-bottom-nav a[aria-current=page]{background:#eee3d9;color:#6b4e3f}
+.salon-bottom-nav a:focus-visible,.salon-reservation-tabs a:focus-visible{outline:2px solid #876958;outline-offset:2px}
+.salon-reservation-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border:1px solid #e9e0d7;background:#f2ece5;border-radius:999px;margin:0 0 14px}
+.salon-reservation-tabs a{display:flex;align-items:center;justify-content:center;min-height:44px;text-align:center;border-radius:999px;text-decoration:none;color:#6c584b;font-size:13px;font-weight:600}
+.salon-reservation-tabs a[aria-current=page]{background:#9b7b68;color:#fff}
+.salon-view-title{font-size:18px;margin:14px 0 8px;color:#493b33}
+
+@supports selector(:has(*)){
+ #admin-area:not(:has(#settings-view:target,#settings-view :target))>#settings-view{display:none}
+ #admin-area:not(:has(#extra-sales-panel:target,#extra-sales-panel :target))>#extra-sales-panel{display:none}
+ #admin-area:has(#settings-view:target,#settings-view :target,#extra-sales-panel:target,#extra-sales-panel :target)>#booking-panel,
+ #admin-area:has(#settings-view:target,#settings-view :target,#extra-sales-panel:target,#extra-sales-panel :target)>.salon-reservation-tabs{display:none}
+ #admin-area:has(#settings-view:target,#settings-view :target) .salon-bottom-nav .nav-booking,
+ #admin-area:has(#extra-sales-panel:target,#extra-sales-panel :target) .salon-bottom-nav .nav-booking{background:transparent;color:#7b685c}
+ #admin-area:has(#settings-view:target,#settings-view :target) .salon-bottom-nav .nav-settings,
+ #admin-area:has(#extra-sales-panel:target,#extra-sales-panel :target) .salon-bottom-nav .nav-sales{background:#eee3d9;color:#6b4e3f}
+}
 </style>
 </head>
 <body><main>
 <div class="eyebrow">PRIVATE EYELASH SALON</div>
-<h1>eyelash salon</h1><div class="subtitle">管理者専用・営業日と予約不可時間の設定</div>
+<h1>eyelash salon</h1><div class="subtitle">管理者専用ページ</div>
 <section class="panel" id="login-panel">
 <h2>管理者ログイン</h2>
 <form id="login-form">
@@ -47,8 +72,31 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;w
 <p class="muted">SupabaseのAuthenticationで作った管理者アカウントを使用します。</p>
 </section>
 <div id="admin-area" class="hidden">
-<nav class="admin-nav" aria-label="管理ページ"><a href="./schedule.html">今日の予約カレンダー</a><span aria-hidden="true">·</span><a href="./customers.html">お客様管理</a></nav>
+<nav class="salon-bottom-nav" aria-label="管理メニュー"><div class="salon-nav-inner"><a class="nav-booking" href="./schedule.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 4h2m4 0h2m-8 3h2m4 0h2"/></svg><span>予約管理</span></a><a class="nav-customer" href="./customers.html"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg><span>顧客情報</span></a><a class="nav-sales" href="./admin-bookings.html#extra-sales-panel"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="13" width="3.5" height="8" rx=".6"/><rect x="10.25" y="8" width="3.5" height="13" rx=".6"/><rect x="17" y="3" width="3.5" height="18" rx=".6"/></svg><span>売上管理</span></a><a class="nav-settings" href="./admin-bookings.html#settings-view"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.3 2.2-2.5 2.5-2.3-1.3-.1-.1a8 8 0 0 1-1.6.7l-.7 2.4h-3.2l-.7-2.4a8 8 0 0 1-1.6-.7l-2.4 1.4-2.5-2.5 1.4-2.4a8 8 0 0 1-.7-1.6l-2.4-.7V9.4l2.4-.7a8 8 0 0 1 .7-1.6L3.2 4.7l2.5-2.5 2.4 1.4a8 8 0 0 1 1.6-.7l.7-2.4h3.2l.7 2.4a8 8 0 0 1 1.6.7l2.4-1.4 2.5 2.5-1.4 2.4a8 8 0 0 1 .7 1.6l2.4.7v3.2l-2.4.7a8 8 0 0 1-.7 1.7Z" transform="translate(0 1) scale(.92)"/></svg><span>設定</span></a></div></nav>
+<nav class="salon-reservation-tabs" aria-label="予約管理の切り替え"><a href="./schedule.html">当日の予定</a><a href="./admin-bookings.html" aria-current="page">予約申請・一覧</a></nav>
 
+<section class="panel" id="booking-panel">
+<h2>予約申請の確認</h2><p class="muted">初期表示は仮受付のみです。承認済み・今後の予約などは「表示」から切り替えられます。来店完了・入金済みの予約は「すべて」や「過去の予約」で確認できます。</p>
+<p class="muted">このサイトからの予約は「仮受付」で入り、承認すると確定します。メール送信の設定が有効であれば、お客様へ確定メールを自動送信します。無効の場合は手動で連絡してください。口頭・DM・電話の新規・リピーター予約は、メールアドレスがある場合に確定メールと前日メールを送ります。他社サイト予約と日時変更は個別連絡です。</p>
+<div class="row" style="margin:12px 0"><div><label for="booking-filter">表示</label><select id="booking-filter"><option value="pending" selected>仮受付のみ</option><option value="active">対応中・今後の予約</option><option value="today">今日の予約</option><option value="future">今後の予約（明日以降）</option><option value="past">過去の予約（昨日以前）</option><option value="unmarked">来店未処理（開始時刻経過）</option><option value="all">すべて（完了分を含む）</option></select></div><div style="align-self:end"><button class="secondary" id="reload-bookings" style="width:100%">予約一覧を更新</button></div></div>
+<div class="status" style="margin:12px 0"><strong>予約申請の受付：</strong><span id="booking-switch-state">確認中...</span><p class="muted">受付ONにすると、お客様が予約ページから申請できます。OFFにすると空き枠は確認できますが、申請は停止します。URLを知っている方は誰でも申請できます。ご連絡先は fuka.eyelash.nagoya@gmail.com に設定済みです。</p><button id="booking-toggle" class="secondary" type="button">受付状態を変更</button></div>
+<p id="booking-list-note" class="muted"></p><div id="booking-list" class="muted" aria-live="polite">予約一覧を読み込みます。</div><div class="row" id="booking-pages" style="margin-top:10px" hidden><button type="button" id="booking-prev" class="secondary">前の100件</button><button type="button" id="booking-next" class="secondary">次の100件</button></div>
+</section>
+
+
+<section class="panel" id="extra-sales-panel">
+<h2>売上・入金の管理</h2>
+<p class="muted">実際に支払いを受けた金額だけを集計します。各予約の「お支払いを記録・修正」から入力してください。予約申請や未払い分は含まれません。</p>
+<div class="row">
+<div><label for="extra-payment-month">集計する月</label><input id="extra-payment-month" type="month"></div>
+<div style="align-self:end"><button id="extra-payment-refresh" class="secondary" type="button">売上を更新</button></div>
+</div>
+<div id="extra-sales-status" class="status" aria-live="polite">ログイン後に集計します。</div>
+<h2 style="margin-top:20px">この月の入金一覧</h2>
+<div id="extra-payment-list" class="muted">読み込み中...</div>
+<p class="muted">入金を記録した金額が売上に集計されます。</p>
+</section>
+<div id="settings-view"><h2 class="salon-view-title">設定</h2>
 <details class="fold" id="hours-fold"><summary>営業日設定・空き枠カレンダー</summary><div class="fold-body">
 <section class="panel" id="weekly-editor">
 <h2 style="margin-bottom:4px">週間空き枠カレンダー</h2>
@@ -111,15 +159,6 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;w
 <h2 style="margin-top:24px">この日の予約不可時間</h2>
 <div id="blocks-list" class="muted">読み込み中...</div>
 </section></div></details></div></details>
-<section class="panel" id="booking-panel">
-<h2>予約申請の確認</h2><p class="muted">初期表示は仮受付のみです。承認済み・今後の予約などは「表示」から切り替えられます。来店完了・入金済みの予約は「すべて」や「過去の予約」で確認できます。</p>
-<p class="muted">このサイトからの予約は「仮受付」で入り、承認すると確定します。メール送信の設定が有効であれば、お客様へ確定メールを自動送信します。無効の場合は手動で連絡してください。口頭・DM・電話の新規・リピーター予約は、メールアドレスがある場合に確定メールと前日メールを送ります。他社サイト予約と日時変更は個別連絡です。</p>
-<div class="row" style="margin:12px 0"><div><label for="booking-filter">表示</label><select id="booking-filter"><option value="pending" selected>仮受付のみ</option><option value="active">対応中・今後の予約</option><option value="today">今日の予約</option><option value="future">今後の予約（明日以降）</option><option value="past">過去の予約（昨日以前）</option><option value="unmarked">来店未処理（開始時刻経過）</option><option value="all">すべて（完了分を含む）</option></select></div><div style="align-self:end"><button class="secondary" id="reload-bookings" style="width:100%">予約一覧を更新</button></div></div>
-<div class="status" style="margin:12px 0"><strong>予約申請の受付：</strong><span id="booking-switch-state">確認中...</span><p class="muted">受付ONにすると、お客様が予約ページから申請できます。OFFにすると空き枠は確認できますが、申請は停止します。URLを知っている方は誰でも申請できます。ご連絡先は fuka.eyelash.nagoya@gmail.com に設定済みです。</p><button id="booking-toggle" class="secondary" type="button">受付状態を変更</button></div>
-<p id="booking-list-note" class="muted"></p><div id="booking-list" class="muted" aria-live="polite">予約一覧を読み込みます。</div><div class="row" id="booking-pages" style="margin-top:10px" hidden><button type="button" id="booking-prev" class="secondary">前の100件</button><button type="button" id="booking-next" class="secondary">次の100件</button></div>
-</section>
-
-
 <section class="panel" id="extra-menu-panel">
 <h2>メニュー・料金の編集</h2>
 <p class="muted">メニューの追加、新規・リピーター別の平日料金、施術時間、公開・非公開を設定できます。土日はどちらの料金も＋500円です。リピーター料金を空欄にすると新規と同額になります。既存予約の金額は変更しません。</p>
@@ -178,18 +217,6 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;w
 <p id="mail-edit-status" class="muted" role="status"></p><div id="mail-status" class="status" aria-live="polite">ログイン後に読み込みます。</div>
 </section></div></details>
 
-<section class="panel" id="extra-sales-panel">
-<h2>売上・入金の管理</h2>
-<p class="muted">実際に支払いを受けた金額だけを集計します。各予約の「お支払いを記録・修正」から入力してください。予約申請や未払い分は含まれません。</p>
-<div class="row">
-<div><label for="extra-payment-month">集計する月</label><input id="extra-payment-month" type="month"></div>
-<div style="align-self:end"><button id="extra-payment-refresh" class="secondary" type="button">売上を更新</button></div>
-</div>
-<div id="extra-sales-status" class="status" aria-live="polite">ログイン後に集計します。</div>
-<h2 style="margin-top:20px">この月の入金一覧</h2>
-<div id="extra-payment-list" class="muted">読み込み中...</div>
-<p class="muted">入金を記録した金額が売上に集計されます。</p>
-</section>
 <details class="fold" id="backup-fold"><summary>データバックアップ</summary><div class="fold-body"><section class="panel">
 <h2>データバックアップ</h2>
 <p class="muted">顧客情報・カルテ、予約・施術履歴、入金、営業日・メニュー・注意事項、メール設定など18種類の業務データを、暗号化した1つのファイルに保存します。</p>
@@ -230,6 +257,7 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;w
 <button id="password-change-btn" type="submit" style="width:100%;margin-top:16px">変更する</button>
 <div id="password-change-status" class="status hidden" role="status" aria-live="polite"></div>
 </form></details></div><div class="account-controls"><button class="secondary" id="logout-btn" type="button">ログアウト</button></div></div>
+</div>
 </div>
 <div id="message" class="status hidden" role="status" aria-live="polite"></div>
 <div class="footer">管理者だけが変更できるよう、Supabase側のアクセス制限を使用しています。</div>
