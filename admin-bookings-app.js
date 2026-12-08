@@ -405,6 +405,20 @@ function bookingField(container, label, value) {
   const text=document.createElement('span');text.textContent=String(value ?? '');
   line.append(title,text);container.append(line);
 }
+// Reflect the selected management section in the persistent bottom navigation.
+function syncSalonNavigation(){
+ const target=document.getElementById(location.hash.slice(1));
+ const key=target?.closest('#settings-view')?'settings':target?.closest('#extra-sales-panel')?'sales':'booking';
+ const nav=document.querySelector('.salon-bottom-nav');
+ if(!nav)return;
+ for(const link of nav.querySelectorAll('a')){
+  if(link.classList.contains('nav-'+key))link.setAttribute('aria-current','page');
+  else link.removeAttribute('aria-current');
+ }
+}
+window.addEventListener('hashchange',syncSalonNavigation);
+syncSalonNavigation();
+
 let bookingPage=0,bookingLoadId=0;
 const linkedBooking=new URLSearchParams(location.search).get('booking');
 if(linkedBooking&&/^\d+$/.test(linkedBooking)){
