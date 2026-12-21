@@ -270,7 +270,7 @@ function addBookingPaymentTools(card,b,options={}) {
   if (b.status !== 'confirmed') return;
   const payment = document.createElement('details');
   payment.style.marginTop = '12px';
-  const paymentHeading = extraElement('summary', 'お支払いを記録・修正');
+  const paymentHeading = extraElement('summary', '会計・来店完了');
   paymentHeading.style.cursor = 'pointer';
   paymentHeading.style.fontWeight = '600';
   payment.append(paymentHeading);
@@ -284,10 +284,13 @@ function addBookingPaymentTools(card,b,options={}) {
   const currentPayment = extraElement('p', '未記録', 'muted');
   payment.append(currentPayment);
   const actionRow = extraElement('div', '', 'row');
-  const paySave = extraElement('button', '入金内容を保存');
+  const paySave = extraElement('button', '入金して来店完了');
   const payDelete = extraElement('button', '入金記録を削除', 'danger');
   payDelete.style.display = 'none';
-  actionRow.append(paySave, payDelete); payment.append(actionRow);
+  const nextVisit = extraElement('button', '次回予約を登録', 'secondary');
+  nextVisit.type='button';nextVisit.hidden=true;
+  actionRow.append(paySave, payDelete); payment.append(actionRow,nextVisit);
+  nextVisit.addEventListener('click',()=>openNextVisitDialog(b,options));
   let paymentReady=false;
   paySave.disabled=true;
   async function reloadPayment() {
@@ -295,9 +298,13 @@ function addBookingPaymentTools(card,b,options={}) {
     const rows = await api('salon_payments?select=id,amount_yen,payment_method,paid_at&booking_id=eq.' + b.id);
     const record = rows?.[0];
     payDelete.style.display = record ? '' : 'none';paymentReady=true;paySave.disabled=false;payDelete.disabled=false;
+    nextVisit.hidden=!(record&&b.attendance_status==='completed');
+    paySave.textContent=record&&b.attendance_status==='completed'?'入金内容を修正':'入金して来店完了';
+    if(b.attendance_status==='no_show'){paySave.disabled=true;currentPayment.textContent='未来店の記録を取り消してから会計してください。';}
+    else if(new Date(b.start_at)>new Date()){paySave.disabled=true;currentPayment.textContent='施術開始後に会計できます。';}
     if(typeof options.onPayment==='function')options.onPayment(record||null);
     if (!record) {
-      currentPayment.textContent = '入金記録なし（実際に入金された場合のみ保存してください）';
+      if(!paySave.disabled)currentPayment.textContent = '入金すると来店完了・顧客の施術履歴も同時に記録します。';
       return;
     }
     amountInput.value = record.amount_yen;
@@ -317,30 +324,114 @@ function addBookingPaymentTools(card,b,options={}) {
     if (amountInput.value === '' || !Number.isInteger(amount) || amount < 0 || amount > 1000000)
       throw new Error('入金額を0〜100万円の整数で指定してください。');
     if (!paidDate.value) throw new Error('お支払い日を入力してください。');
-    if (!confirm(b.booking_number + ' の入金 ' + extraMoney(amount)
-      + ' を保存しますか？\n実際に入金された場合だけ登録してください。')) return;
-    const paidAt = paidDate.value === extraToday()
-      ? new Date().toISOString() : paidDate.value + 'T12:00:00+09:00';
-    await api('salon_payments?on_conflict=booking_id', {
-      method: 'POST', prefer: 'resolution=merge-duplicates,return=representation',
-      body: { booking_id: b.id, amount_yen: amount, payment_method: methodSelect.value, paid_at: paidAt }
-    });
-    await reloadPayment();
-    if(extraEl('extra-payment-month'))await extraLoadSales().catch(e=>showMessage('入金記録は保存済みですが売上表示の更新に失敗しました：'+e.message,'error'));
-    showMessage('入金内容を保存しました。月別売上にも反映されます。', 'success');
-    if(typeof options.onSaved==='function')await options.onSaved();
+    const completeBefore=b.attendance_status==='completed';
+    try {
+      const edits=typeof options.checkoutEdits==='function'?options.checkoutEdits():null;
+      if(!confirm((b.customer_name||b.booking_number)+' 様の入金 '+extraMoney(amount)
+        +' を保存しますか？\n'+(completeBefore?'来店履歴は重複登録されません。':'入金と同時に来店完了を記録します。')))return;
+      const paidAt = paidDate.value === extraToday()
+        ? new Date().toISOString() : paidDate.value + 'T12:00:00+09:00';
+      const result=await api('rpc/salon_admin_checkout',{method:'POST',body:{
+        p_booking_id:Number(b.id),p_amount:amount,p_method:methodSelect.value,p_paid_at:paidAt,p_customer_edits:edits
+      }});
+      b.attendance_status='completed';b.customer_id=result.customer_id;b.customer_name=result.customer_name;
+      paySave.textContent='入金内容を修正';nextVisit.hidden=false;
+      payDelete.style.display='';payDelete.disabled=false;
+      currentPayment.textContent='会計・来店完了：'+extraMoney(amount);
+      if(typeof options.onPayment==='function')options.onPayment({amount_yen:amount,payment_method:methodSelect.value,paid_at:paidAt});
+      showMessage('会計・来店完了を保存しました。売上と顧客台帳に反映されます。','success');
+      // After successful checkout, keep the next-visit form independent of the card being re-rendered.
+      if(!completeBefore||result.new_payment)openNextVisitDialog(b,options,true);
+      try{
+        if(extraEl('extra-payment-month'))await extraLoadSales();
+        if(typeof options.onSaved==='function')await options.onSaved();
+      }catch(e){showMessage('会計・来店完了は保存済みです。一覧の更新に失敗しました：'+e.message,'error');}
+    }catch(e){currentPayment.textContent='会計できません：'+e.message;throw e;}
   }));
   payDelete.addEventListener('click', () => runAction(payDelete, async () => {
-    if (!confirm(b.booking_number + ' の入金記録を削除しますか？\n誤登録の修正に使用してください。')) return;
+    if (!confirm(b.booking_number + ' の入金記録を削除しますか？\n売上から除外します。来店履歴・施術メモは残ります。')) return;
     await api('salon_payments?booking_id=eq.' + b.id, { method: 'DELETE' });
     amountInput.value = b.price_yen;
     paidDate.value = options.defaultPaidDate||extraToday();
     await reloadPayment();
     if(extraEl('extra-payment-month'))await extraLoadSales().catch(e=>showMessage('入金記録は保存済みですが売上表示の更新に失敗しました：'+e.message,'error'));
-    showMessage('入金記録を削除しました。', 'success');
+    showMessage('入金記録を削除しました。来店履歴はそのままです。', 'success');
     if(typeof options.onSaved==='function')await options.onSaved();
   }));
   card.append(payment);
+}
+
+function openNextVisitDialog(b,options={},justPaid=false){
+  const existing=document.getElementById('next-visit-dialog');
+  if(existing)return;
+  const dialog=document.createElement('dialog');dialog.id='next-visit-dialog';dialog.className='next-visit-dialog';
+  const title=extraElement('h2','次回予約');title.id='next-visit-title';dialog.setAttribute('aria-labelledby',title.id);
+  const name=extraElement('p',(b.customer_name||'お客様')+' 様','next-visit-name');
+  const note=extraElement('p',justPaid?'会計・来店完了を記録しました。同じお客様の次回予約を登録できます。':'同じ顧客台帳に次回予約を登録します。','muted');
+  dialog.append(title,name,note);
+  const timeRow=extraElement('div','','row');
+  const day=extraInput(timeRow,'次回の施術日','date','');day.min=extraToday();
+  const time=extraInput(timeRow,'開始時間','time','',{step:1800});
+  dialog.append(timeRow);
+  const menuLabel=extraElement('label','施術メニュー');
+  const menu=document.createElement('select');menu.disabled=true;menu.append(new Option('読み込み中…',''));dialog.append(menuLabel,menu);
+  const price=extraInput(dialog,'金額（円）','number','',{min:0,max:1000000,step:1});price.inputMode='numeric';price.disabled=true;
+  const priceHint=extraElement('p','','muted');dialog.append(priceHint);
+  dialog.append(extraElement('p','保存済みのメールアドレスがあり、自動メール設定がONの場合は、通常のリピーター予約と同様に確定・前日メールが送信されます。','muted'));
+  const message=extraElement('p','','status hidden');message.setAttribute('role','status');dialog.append(message);
+  const actions=extraElement('div','','row');
+  const close=extraElement('button',justPaid?'次回予約なし・閉じる':'閉じる','secondary');close.type='button';
+  const save=extraElement('button','次回予約を確定');save.type='button';save.disabled=true;
+  actions.append(close,save);dialog.append(actions);
+  let available=[],overridden=false,saving=false,saved=false;
+  function updatePrice(){
+    const m=available.find(x=>x.name===menu.value);
+    const weekend=day.value&&[0,6].includes(new Date(day.value+'T12:00:00+09:00').getUTCDay());
+    if(!overridden)price.value=m?String(Number(m.repeat_price_yen??m.price_yen)+(weekend?500:0)):'';
+    priceHint.textContent=overridden?'入力した金額が最終料金です。':m?'リピーター料金を自動入力'+(weekend?'（土日＋500円含む）':'')+'。変更できます。':'';
+  }
+  day.addEventListener('change',updatePrice);
+  menu.addEventListener('change',()=>{overridden=false;updatePrice();});
+  price.addEventListener('input',()=>{overridden=true;updatePrice();});
+  function setMessage(text,error=false){message.className='status '+(error?'error':'success');message.textContent=text;}
+  close.addEventListener('click',()=>{if(!saving)dialog.close();});
+  dialog.addEventListener('cancel',e=>{if(saving)e.preventDefault();});
+  dialog.addEventListener('close',()=>dialog.remove());
+  save.addEventListener('click',async()=>{
+    if(saving||saved)return;
+    const amount=Number(price.value);
+    if(!day.value||!time.value||!/^([01][0-9]|2[0-3]):(00|30)$/.test(time.value)||!available.some(m=>m.name===menu.value)){
+      setMessage('日時（30分単位）とメニューを入力してください。',true);return;
+    }
+    if(price.value===''||!Number.isInteger(amount)||amount<0||amount>1000000){
+      setMessage('金額を0〜100万円の整数で入力してください。',true);return;
+    }
+    saving=true;save.disabled=true;close.disabled=true;
+    try{
+      const result=await api('rpc/salon_admin_book_next_visit',{method:'POST',body:{
+        p_booking_id:Number(b.id),p_day:day.value,p_time:time.value,p_menu_name:menu.value,p_price:amount
+      }});
+      saved=true;save.hidden=true;close.textContent='閉じる';
+      for(const field of [day,time,menu,price])field.disabled=true;
+      setMessage(result.booking_number+'：'+day.value+' '+time.value+' の予約を確定しました。');
+      showMessage('次回予約 '+result.booking_number+' を登録しました。','success');
+      try{if(typeof options.onNextSaved==='function')await options.onNextSaved();}
+      catch(e){setMessage('予約は確定済みです。画面更新に失敗しました。一覧を更新してください。');}
+    }catch(e){setMessage('予約できません：'+e.message,true);}
+    finally{saving=false;close.disabled=false;if(!saved)save.disabled=false;}
+  });
+  document.body.append(dialog);dialog.showModal();
+  (async()=>{
+    try{
+      available=await api('salon_menus?select=name,price_yen,repeat_price_yen,duration_minutes&is_active=eq.true&order=display_order.asc')||[];
+      if(!dialog.isConnected)return;
+      menu.replaceChildren(new Option('メニューを選択',''));
+      for(const m of available)menu.append(new Option(m.name+'（'+m.duration_minutes+'分）',m.name));
+      if(available.some(m=>m.name===b.menu_name))menu.value=b.menu_name;
+      menu.disabled=false;price.disabled=false;save.disabled=false;updatePrice();
+      if(!available.length){save.disabled=true;setMessage('登録できる公開メニューがありません。',true);}
+    }catch(e){setMessage('メニューを取得できません。閉じて再度開いてください：'+e.message,true);}
+  })();
 }
 
 async function bookingPaymentMap(ids){
@@ -363,3 +454,4 @@ function bookingStateLine(card,b,record,known=true){
  };
  update(record,known);return update;
 }
+
