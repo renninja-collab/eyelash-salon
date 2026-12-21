@@ -108,7 +108,7 @@ async function loadDay(){
   const num=x.customer_id?(x.customer_number?'No.'+x.customer_number:'顧客紐付け済・採番待ち'):'顧客台帳の紐付け待ち';
   detail.append(text('p',num+' ／ '+(x.visit_type==='first'?'初回':x.visit_type==='repeat'?'再来':'区分未登録')));
   if(x.previous_visit_at)detail.append(text('p','前回施術：'+stampText(x.previous_visit_at)));
-  if(!x.customer_id)detail.append(text('p',x.visit_type==='first'?'新規のお客様は来店完了時にカルテが作成されます。':'既存のお客様は下の来店管理でカルテを選択してください。'));
+  if(!x.customer_id)detail.append(text('p',x.visit_type==='first'?'新規のお客様は会計・来店完了時にカルテが作成されます。':'既存のお客様は下の顧客台帳・メモでカルテを選択してください。'));
   const links=text('div','');links.className='day-booking-links';
   const a=document.createElement('a');a.href='./admin-bookings.html?booking='+encodeURIComponent(x.booking_id)+'#booking-panel';a.textContent='予約を編集';links.append(a);
   if(x.customer_id){
@@ -117,7 +117,11 @@ async function loadDay(){
    customerLink.textContent='顧客メモを編集';links.append(customerLink);
   }
   detail.append(links);
-  if(x.status==='confirmed'){bookingCustomerTools(detail,b,{refresh:async()=>{await loadCustomers();await loadDay();}});addBookingPaymentTools(detail,b,{onPayment:updatePayment,defaultPaidDate:day});}
+  if(x.status==='confirmed'){
+   const refresh=async()=>{await loadCustomers();await loadDay();};
+   const customerTools=bookingCustomerTools(detail,b,{refresh});
+   addBookingPaymentTools(detail,b,{onPayment:updatePayment,defaultPaidDate:day,checkoutEdits:customerTools.checkoutEdits,onSaved:refresh,onNextSaved:loadDay});
+  }
   const key=String(x.booking_id);
   function setExpanded(open){
    detail.hidden=!open;heading.setAttribute('aria-expanded',String(open));
@@ -287,3 +291,4 @@ el('day').value=todayJst();el('manual-day').value=todayJst();el('finalize-day').
 session=null;SalonSecurity.clear();
 })();
 SalonSecurity.protect(()=>{session=null;SalonSecurity.clear();location.reload();});
+
