@@ -84,6 +84,10 @@ html{scroll-padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}
 .day-planner-help{padding:6px 4px}
 @media(max-width:360px){.day-booking-head{grid-template-columns:60px minmax(0,1fr) auto;gap:6px;padding:10px 8px}.day-booking-time strong{font-size:20px}.day-booking-status{padding:4px 6px;font-size:10px}.day-booking-right{gap:3px}.day-booking-name{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.day-booking-arrow{transition:none}}
+.next-visit-dialog{width:calc(100% - 28px);max-width:460px;max-height:calc(100dvh - 36px);overflow:auto;border:1px solid var(--line);border-radius:19px;background:var(--paper);color:var(--ink);padding:22px;box-shadow:0 18px 60px #30241c35}
+.next-visit-dialog::backdrop{background:#30241c69}
+.next-visit-dialog h2{font-size:20px;margin:0 0 8px}.next-visit-name{font-size:16px;font-weight:600}.next-visit-dialog>.row:last-child{margin-top:16px;align-items:stretch}
+.next-visit-dialog [hidden],.day-booking [hidden]{display:none!important}
 </style></head><body><main>
 <header><div class="muted">EYELASH SALON · ADMIN</div><h1>予約管理</h1>
 </header>
@@ -99,7 +103,7 @@ html{scroll-padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}
 <div class="day-date-actions"><button id="today" class="secondary" type="button">今日に戻る</button><button type="button" id="refresh" class="secondary">予約を更新</button></div>
 <div class="day-count-row"><div id="day-summary" class="status" aria-live="polite">読み込み中...</div><span id="day-count-detail"></span></div>
 <div id="day-list"></div>
-<p class="muted day-planner-help">予約をタップすると顧客台帳・来店完了・入金記録・予約編集を開けます。取消・お断り済みの予約は当日一覧に表示しません。予約申請・一覧から確認できます。</p>
+<p class="muted day-planner-help">予約をタップすると顧客台帳・会計（来店完了）・次回予約・予約編集を開けます。取消・お断り済みの予約は当日一覧に表示しません。予約申請・一覧から確認できます。</p>
 </section>
 <details class="fold" id="manual-booking-fold"><summary>予約登録</summary><div class="fold-body"><section class="panel">
 
@@ -137,4 +141,4 @@ html{scroll-padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}
 <button id="finalize" class="secondary" type="button">未採番の顧客に番号を付ける</button>
 </section></div>
 <div id="message" class="status hidden" role="status"></div>
-</main><script src="./admin-extra.js?v=20261203-daily1"></script><script src="./admin-customer-tools.js?v=20261208-customer-contact"></script><script src="./admin-security.js?v=20261203-security3"></script><script src="./schedule-app.js?v=20261208-day-cards2"></script></body></html>
+</main><script src="./admin-extra.js?v=20261221-checkout"></script><script src="./admin-customer-tools.js?v=20261221-checkout"></script><script src="./admin-security.js?v=20261203-security3"></script><script src="./schedule-app.js?v=20261221-checkout"></script></body></html>
